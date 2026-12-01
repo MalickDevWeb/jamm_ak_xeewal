@@ -521,7 +521,9 @@ export class AdminSettingsComponent implements OnInit {
     this.settings.tiktok = getUrl('tiktok');
     this.settings.youtube = getUrl('youtube');
 
+    // Les champs mot de passe ne doivent JAMAIS être enregistrés dans les paramètres (lisibles publiquement)
     const dataToSave = { ...this.settings };
+    delete dataToSave.currentPassword;
     delete dataToSave.newPassword;
     delete dataToSave.confirmPassword;
 

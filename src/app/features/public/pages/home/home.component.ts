@@ -72,13 +72,25 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
         const parsed = JSON.parse(adherentData);
         this.currentAdherent = parsed;
         
-        // Rafraîchir le statut depuis le backend si on a un ID
-        if (parsed.id) {
-          this.http.get<any>(`${environment.apiUrl}/adherents/${parsed.id}`).subscribe({
+        // Rafraîchir le statut depuis le backend avec le token citoyen
+        // (le backend renvoie aussi un token renouvelé : expiration glissante)
+        const citizenToken = localStorage.getItem('citizen_token');
+        if (citizenToken) {
+          this.http.get<any>(`${environment.apiUrl}/citoyen/me`, {
+            headers: { Authorization: `Bearer ${citizenToken}` }
+          }).subscribe({
             next: (res: any) => {
               if (res.success && res.data) {
-                this.currentAdherent = res.data;
-                localStorage.setItem('current_adherent', JSON.stringify(res.data));
+                const updated = {
+                  ...parsed,
+                  ...res.data,
+                  photo: res.data.carteRectoUrl || parsed.photo || null,
+                };
+                this.currentAdherent = updated;
+                localStorage.setItem('current_adherent', JSON.stringify(updated));
+                if (res.token) {
+                  localStorage.setItem('citizen_token', res.token);
+                }
                 this.cdr.markForCheck();
               }
             }
