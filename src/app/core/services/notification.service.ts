@@ -27,14 +27,17 @@ export class NotificationService {
   /**
    * (Espace Adhérent) Obtenir mes notifications IN_APP
    */
-  getMyNotifications(memberId: string): Observable<any> {
-    return this.http.get(`${environment.apiUrl}/me/notifications?memberId=${memberId}`);
+  getMyNotifications(token?: string | null): Observable<any> {
+    // Le backend identifie le membre grâce au token (plus de memberId dans l'URL)
+    const options = token ? { headers: { Authorization: `Bearer ${token}` } } : {};
+    return this.http.get(`${environment.apiUrl}/me/notifications`, options);
   }
 
   /**
    * (Espace Adhérent) Marquer comme lu
    */
-  markAsRead(deliveryId: string): Observable<any> {
-    return this.http.patch(`${environment.apiUrl}/me/notifications/${deliveryId}/read`, {});
+  markAsRead(deliveryId: string, token?: string | null): Observable<any> {
+    const options = token ? { headers: { Authorization: `Bearer ${token}` } } : {};
+    return this.http.patch(`${environment.apiUrl}/me/notifications/${deliveryId}/read`, {}, options);
   }
 }

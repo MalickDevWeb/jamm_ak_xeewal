@@ -36,3 +36,8 @@ scripts/
 # OS
 .DS_Store
 Thumbs.db
+
+# Secrets : ne jamais envoyer dans le contexte Docker
+.env
+.env.*
+!.env.example

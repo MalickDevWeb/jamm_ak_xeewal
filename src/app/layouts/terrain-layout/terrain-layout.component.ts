@@ -93,9 +93,12 @@ export class TerrainLayoutComponent implements OnInit, OnDestroy {
   notifications: any[] = [];
   isLoading = false;
   
-  // Simulation: On prend un ID d'adhérent fictif ou via auth (MVP)
-  private currentMemberId = 'member-123'; // Vous pourrez brancher ça sur le vrai AuthService
   private pollingSub?: Subscription;
+
+  // L'identité de l'agent est portée par son token (le backend ne fait plus confiance à un id envoyé)
+  private get terrainToken(): string | null {
+    return typeof window !== 'undefined' ? localStorage.getItem('terrain_token') : null;
+  }
 
   constructor(
     private notifService: NotificationService,
@@ -126,8 +129,10 @@ export class TerrainLayoutComponent implements OnInit, OnDestroy {
   }
 
   loadNotifications() {
+    const token = this.terrainToken;
+    if (!token) return;
     this.isLoading = true;
-    this.notifService.getMyNotifications(this.currentMemberId).subscribe({
+    this.notifService.getMyNotifications(token).subscribe({
       next: (res) => {
         this.isLoading = false;
         if (res.data) {
@@ -144,7 +149,7 @@ export class TerrainLayoutComponent implements OnInit, OnDestroy {
   }
 
   markAsRead(deliveryId: string) {
-    this.notifService.markAsRead(deliveryId).subscribe({
+    this.notifService.markAsRead(deliveryId, this.terrainToken).subscribe({
       next: () => {
         // Mettre à jour localement pour être instantané
         const notif = this.notifications.find(n => n.deliveryId === deliveryId);
