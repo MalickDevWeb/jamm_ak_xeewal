@@ -344,7 +344,7 @@ export class AdminDashboardLayoutComponent implements OnInit, OnDestroy {
       const besoins: any = await fetchIf('besoins.read', () => this.adminData.getBesoins());
       const idees: any = await fetchIf('idees.read', () => this.adminData.getIdees());
       const messages: any = await fetchIf('messages.read', () => this.adminData.getMessages());
-      const commissions: any = await fetchIf('groups.read', () => this.adminData.getCommissions());
+      const commissions: any = await fetchIf('commissions.read', () => this.adminData.getCommissions());
       const sondages: any = await fetchIf('sondages.read', () => this.adminData.getSondages());
       const activites: any = await fetchIf('activities.read', () => this.adminData.getActivites());
       const evenements: any = await fetchIf('events.read', () => this.adminData.getEvenements());
