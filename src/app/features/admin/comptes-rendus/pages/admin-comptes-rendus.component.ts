@@ -8,6 +8,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminDataService } from '../../../../core/services/admin-data.service';
 import { RbacService } from '../../../../core/services/rbac.service';
+import { BackgroundSaveService, BackgroundJob } from '../../../../core/services/background-save.service';
 
 @Component({
   selector: 'app-admin-comptes-rendus',
@@ -458,10 +459,53 @@ export class AdminComptesRendusComponent implements OnInit, OnDestroy {
   constructor(
     private adminData: AdminDataService,
     public rbac: RbacService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private bgSave: BackgroundSaveService
   ) {}
 
-  ngOnInit() { this.refreshData(); }
+  ngOnInit() {
+    this.refreshData();
+    // Rafraîchir la liste quand un enregistrement en arrière-plan réussit
+    this.bgSave.completed$.pipe(takeUntil(this.destroy$)).subscribe((job) => {
+      if (job.spec.module === 'comptes-rendus') {
+        this.refreshData();
+        this.showAlert('Compte-rendu publié avec succès !');
+      }
+    });
+    // « Corriger » depuis le panneau des enregistrements
+    this.bgSave.editRequested$.pipe(takeUntil(this.destroy$)).subscribe((module) => {
+      if (module === 'comptes-rendus') this.restoreFromJob(this.bgSave.takeEditRequest('comptes-rendus'));
+    });
+    this.restoreFromJob(this.bgSave.takeEditRequest('comptes-rendus'));
+  }
+
+  private emptyForm() {
+    return { titre: '', lieu: '', auteur: 'Admin', contenu: '', visibilite: 'PUBLIC', groupesCibles: [], personnesCibles: [], attachments: [] };
+  }
+
+  /** Remet le HTML dans l'éditeur (contenteditable) une fois la modale affichée. */
+  private setEditorContent(html: string) {
+    setTimeout(() => {
+      const editor = document.getElementById('cr-editor');
+      if (editor) editor.innerHTML = html || '';
+    }, 50);
+  }
+
+  /** Rouvre le formulaire à l'identique après un enregistrement en échec (« Corriger »). */
+  private restoreFromJob(job: BackgroundJob | null) {
+    const snap = job?.spec.snapshot;
+    if (!snap?.formData) return;
+    const f = snap.formData;
+    this.formData = {
+      ...f,
+      groupesCibles: [...(f.groupesCibles || [])],
+      personnesCibles: [...(f.personnesCibles || [])],
+      attachments: (f.attachments || []).map((a: any) => ({ ...a })),
+    };
+    this.showModal = true;
+    this.cdr.markForCheck();
+    this.setEditorContent(this.formData.contenu);
+  }
 
   refreshData() {
     this.adminData.getComptesRendus().pipe(
@@ -495,12 +539,9 @@ export class AdminComptesRendusComponent implements OnInit, OnDestroy {
 
   action(type: string, id?: string) {
     if (type === 'Rédiger') {
-      this.formData = { titre: '', lieu: '', auteur: 'Admin', contenu: '', visibilite: 'PUBLIC', groupesCibles: [], personnesCibles: [], attachments: [] };
+      this.formData = this.emptyForm();
       this.showModal = true;
-      setTimeout(() => {
-        const editor = document.getElementById('cr-editor');
-        if (editor) editor.innerHTML = '';
-      }, 50);
+      this.setEditorContent('');
     } else if (type === 'Supprimer' && id) {
       this.openConfirm('Supprimer ce compte-rendu ?', 'Êtes-vous sûr de vouloir supprimer définitivement ce compte-rendu ?', 'delete', id);
     }
@@ -706,33 +747,40 @@ export class AdminComptesRendusComponent implements OnInit, OnDestroy {
       this.showAlert('Veuillez rédiger un contenu', 'info');
       return;
     }
-    this.isLoading = true;
-    
-    this.adminData.createEntity('comptes-rendus', { 
-      titre: this.formData.titre, 
-      contenu: this.formData.contenu, 
+    // Payload identique à l'envoi direct d'origine (pièces jointes et images en base64)
+    const payload = {
+      titre: this.formData.titre,
+      contenu: this.formData.contenu,
       lieu: this.formData.lieu,
-      auteur: this.formData.auteur, 
+      auteur: this.formData.auteur,
       statut: 'PUBLIE',
       date: new Date().toISOString(),
       visibilite: this.formData.visibilite,
       groupesCibles: this.formData.groupesCibles,
       personnesCibles: this.formData.personnesCibles,
       attachments: this.formData.attachments
-    }).pipe(
-      takeUntil(this.destroy$)
-    ).subscribe({
-      next: () => {
-        this.showModal = false;
-        this.refreshData();
-        this.showAlert('Compte-rendu publié avec succès !');
+    };
+
+    this.bgSave.enqueue({
+      module: 'comptes-rendus',
+      route: '/admin/comptes-rendus',
+      label: `Ajout du compte-rendu « ${this.formData.titre} »`,
+      payload,
+      save: (data) => this.adminData.createEntity('comptes-rendus', data),
+      snapshot: {
+        formData: {
+          ...this.formData,
+          groupesCibles: [...this.formData.groupesCibles],
+          personnesCibles: [...this.formData.personnesCibles],
+          attachments: this.formData.attachments.map((a: any) => ({ ...a })),
+        },
       },
-      error: () => {
-        this.isLoading = false;
-        this.showAlert('Erreur lors de la publication', 'error');
-        this.cdr.markForCheck();
-      }
     });
+
+    // Le formulaire est libéré immédiatement pour la saisie suivante
+    this.showModal = false;
+    this.formData = this.emptyForm();
+    this.cdr.markForCheck();
   }
 
   ngOnDestroy() {

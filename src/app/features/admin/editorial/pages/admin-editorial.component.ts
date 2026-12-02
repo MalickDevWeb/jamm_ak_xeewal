@@ -1,9 +1,11 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subject, map, takeUntil } from 'rxjs';
 import { AdminDataService } from '../../../../core/services/admin-data.service';
 import { RbacService } from '../../../../core/services/rbac.service';
 import { CloudinaryUploadService } from '../../../../core/services/cloudinary-upload.service';
+import { BackgroundSaveService, BackgroundFile, BackgroundJob } from '../../../../core/services/background-save.service';
 import { AlertPopupComponent, AlertType } from '../../../../shared/components/alert-popup/alert-popup.component';
 
 @Component({
@@ -86,17 +88,22 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
             <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Changer la photo</label>
             <div class="flex gap-3">
               <input type="file" (change)="onUploadPhoto($event)" accept="image/*" class="hidden" #photoInput>
-              <button (click)="photoInput.click()" [disabled]="isUploadingPhoto"
+              <button (click)="photoInput.click()"
                 class="px-4 py-2 bg-[#e6f3eb] text-[#008d36] font-bold rounded-lg hover:bg-[#d1e8d9] transition-colors flex items-center gap-2">
-                <i class="fa-solid fa-cloud-arrow-up"></i> {{ isUploadingPhoto ? 'Upload en cours...' : 'Uploader une image' }}
+                <i class="fa-solid fa-cloud-arrow-up"></i> {{ photoFile ? 'Changer l’image' : 'Choisir une image' }}
               </button>
               <input [(ngModel)]="home.presidentPhoto" type="text"
                 class="flex-1 px-4 py-2 border border-gray-200 bg-gray-50 rounded-lg text-sm focus:ring-1 focus:ring-[#022c16] focus:border-[#022c16] transition-all outline-none"
-                placeholder="URL de l'image (auto après upload)">
+                placeholder="URL de l'image (auto après enregistrement)">
             </div>
+            <p class="text-[11px] text-gray-400 font-medium mt-2">L'image reste sur cet appareil et n'est envoyée qu'au moment de l'enregistrement.</p>
           </div>
-          <div *ngIf="home.presidentPhoto" class="mt-3">
-            <img [src]="home.presidentPhoto" alt="Aperçu" class="w-32 h-32 object-cover rounded-xl border border-gray-200 shadow-sm">
+          <div *ngIf="photoPreview || home.presidentPhoto" class="mt-3 relative w-32 h-32">
+            <img [src]="photoPreview || home.presidentPhoto" alt="Aperçu" class="w-32 h-32 object-cover rounded-xl border border-gray-200 shadow-sm">
+            <span *ngIf="photoFile" class="absolute left-1.5 bottom-1.5 text-[9px] font-bold bg-white/90 text-gray-700 px-1.5 py-0.5 rounded">Envoyée à l'enregistrement</span>
+            <button type="button" (click)="removePhoto()" aria-label="Retirer la photo" class="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-red-500 text-white text-xs shadow flex items-center justify-center">
+              <i class="fa-solid fa-trash"></i>
+            </button>
           </div>
         </div>
       </div>
@@ -350,7 +357,8 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
   </div>
   `
 })
-export class AdminEditorialComponent implements OnInit {
+export class AdminEditorialComponent implements OnInit, OnDestroy {
+  private destroy$ = new Subject<void>();
   activeTab: 'home' | 'mouvement' | 'axes' = 'home';
   saved = false;
   isLoading = true;
@@ -402,7 +410,7 @@ export class AdminEditorialComponent implements OnInit {
     ]
   };
 
-  constructor(private adminData: AdminDataService, public rbac: RbacService) {}
+  constructor(private adminData: AdminDataService, public rbac: RbacService, private bgSave: BackgroundSaveService) {}
 
   alertMessage = '';
   alertType: AlertType = 'success';
@@ -415,50 +423,146 @@ export class AdminEditorialComponent implements OnInit {
     setTimeout(() => this.showAlertPopup = false, 3000);
   }
 
-  isUploadingPhoto = false;
+  // Photo du Président : gardée EN LOCAL (aperçu) jusqu'à l'enregistrement, puis envoyée en arrière-plan
+  photoFile: File | null = null;
+  photoPreview = '';
+  /** Photo actuellement enregistrée sur le serveur (supprimée de Cloudinary si remplacée ou retirée). */
+  private originalPhotoUrl = '';
+  /** Sections rétablies depuis un enregistrement en échec : le chargement initial ne doit pas les écraser. */
+  private restoredSections = new Set<string>();
 
   onUploadPhoto(event: Event) {
-    const file = (event.target as HTMLInputElement).files?.[0];
-    if (file) {
-      this.isUploadingPhoto = true;
-      this.adminData.uploadMedia(file).subscribe({
-        next: (res: any) => {
-          if (res.success) {
-            this.home.presidentPhoto = res.data.url;
-            this.showAlert('Photo uploadée avec succès !', 'success');
-          }
-          this.isUploadingPhoto = false;
-        },
-        error: () => {
-          this.showAlert("Erreur lors de l'upload de la photo", 'error');
-          this.isUploadingPhoto = false;
-        }
-      });
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = ''; // permet de re-choisir le même fichier
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { this.showAlert('Seules les images sont acceptées.', 'error'); return; }
+    if (file.size > 15 * 1024 * 1024) { this.showAlert('Image trop lourde (15 Mo maximum).', 'error'); return; }
+    this.setPhotoFile(file);
+  }
+
+  removePhoto() {
+    this.setPhotoFile(null);
+    this.home.presidentPhoto = '';
+  }
+
+  private setPhotoFile(file: File | null) {
+    if (this.photoPreview) URL.revokeObjectURL(this.photoPreview);
+    this.photoFile = file;
+    this.photoPreview = file ? URL.createObjectURL(file) : '';
+  }
+
+  private resetPhoto(original: string) {
+    this.setPhotoFile(null);
+    this.originalPhotoUrl = original || '';
+  }
+
+  private sectionLabel(section: string): string {
+    return section === 'home' ? 'Accueil' : section === 'mouvement' ? 'Le Mouvement' : 'Nos Axes';
+  }
+
+  /** Rétablit la section telle qu'elle avait été saisie après un enregistrement en échec (« Corriger »). */
+  private restoreFromJob(job: BackgroundJob | null) {
+    const snap = job?.spec.snapshot;
+    if (!snap) return;
+    const content = JSON.parse(JSON.stringify(snap.content));
+    this.restoredSections.add(snap.section);
+    if (snap.section === 'home') {
+      this.home = content;
+      this.resetPhoto(snap.originalPhotoUrl);
+      if (snap.photoFile) this.setPhotoFile(snap.photoFile);
+    } else if (snap.section === 'mouvement') {
+      this.mouvement = content;
+    } else {
+      this.axes = content;
     }
+    this.activeTab = snap.section;
   }
 
   ngOnInit() {
-    this.adminData.getEditorial('home').subscribe({
-      next: (res: any) => { if (res.data) this.home = res.data; }
+    this.adminData.getEditorial('home').pipe(takeUntil(this.destroy$)).subscribe({
+      next: (res: any) => {
+        if (res.data && !this.restoredSections.has('home')) {
+          this.home = res.data;
+          this.resetPhoto(res.data.presidentPhoto);
+        }
+      }
     });
-    this.adminData.getEditorial('mouvement').subscribe({
-      next: (res: any) => { if (res.data) this.mouvement = res.data; }
+    this.adminData.getEditorial('mouvement').pipe(takeUntil(this.destroy$)).subscribe({
+      next: (res: any) => { if (res.data && !this.restoredSections.has('mouvement')) this.mouvement = res.data; }
     });
-    this.adminData.getEditorial('axes').subscribe({
-      next: (res: any) => { if (res.data) this.axes = res.data; }
+    this.adminData.getEditorial('axes').pipe(takeUntil(this.destroy$)).subscribe({
+      next: (res: any) => { if (res.data && !this.restoredSections.has('axes')) this.axes = res.data; }
+    });
+
+    // Enregistrement en arrière-plan réussi : confirmation + mise à jour de la photo enregistrée
+    this.bgSave.completed$.pipe(takeUntil(this.destroy$)).subscribe((job) => {
+      if (job.spec.module !== 'editorial') return;
+      const snap = job.spec.snapshot;
+      if (snap?.section === 'home') {
+        const savedUrl = job.result?.content?.presidentPhoto ?? '';
+        this.originalPhotoUrl = savedUrl;
+        // L'image locale envoyée est désormais sur le serveur : on affiche son URL définitive
+        if (snap.photoFile && this.photoFile === snap.photoFile) {
+          this.setPhotoFile(null);
+          this.home.presidentPhoto = savedUrl;
+        }
+      }
+      this.saved = true;
+      this.showAlert('Contenu enregistré avec succès !', 'success');
+      setTimeout(() => this.saved = false, 3500);
+    });
+    // « Corriger » depuis le panneau des enregistrements
+    this.bgSave.editRequested$.pipe(takeUntil(this.destroy$)).subscribe((module) => {
+      if (module === 'editorial') this.restoreFromJob(this.bgSave.takeEditRequest('editorial'));
+    });
+    this.restoreFromJob(this.bgSave.takeEditRequest('editorial'));
+  }
+
+  /**
+   * Enregistrement en ARRIÈRE-PLAN : la page reste utilisable. La photo (si une nouvelle a été choisie)
+   * est envoyée puis le contenu enregistré ; en cas d'échec, la photo envoyée est supprimée et
+   * « Corriger » rétablit la section avec tout ce qui avait été saisi.
+   */
+  onSave(section: string) {
+    const content = section === 'home' ? this.home : section === 'mouvement' ? this.mouvement : this.axes;
+    const payload: Record<string, any> = JSON.parse(JSON.stringify(content));
+
+    const files: BackgroundFile[] = [];
+    const replaced: string[] = [];
+    let photoFile: File | null = null;
+    if (section === 'home') {
+      photoFile = this.photoFile;
+      if (photoFile) files.push({ field: 'presidentPhoto', file: photoFile });
+      // Ancienne photo remplacée ou retirée : supprimée de Cloudinary une fois l'enregistrement réussi
+      const original = this.originalPhotoUrl;
+      if (original && original.includes('res.cloudinary.com') && (photoFile || payload['presidentPhoto'] !== original)) {
+        replaced.push(original);
+      }
+    }
+
+    this.bgSave.enqueue({
+      module: 'editorial',
+      route: '/admin/editorial',
+      label: `Enregistrement du contenu éditorial (${this.sectionLabel(section)})`,
+      payload,
+      files,
+      deleteOnSuccess: replaced,
+      // Même appel et même format qu'avant : { page, content } ; le contenu enregistré est renvoyé avec la réponse
+      save: (p) => this.adminData.saveEditorial(section, p).pipe(map((res: any) => ({ response: res, content: p }))),
+      snapshot: {
+        section,
+        content: JSON.parse(JSON.stringify(content)),
+        photoFile,
+        originalPhotoUrl: section === 'home' ? this.originalPhotoUrl : '',
+      },
     });
   }
 
-  onSave(section: string) {
-    const content = section === 'home' ? this.home : section === 'mouvement' ? this.mouvement : this.axes;
-    this.adminData.saveEditorial(section, content).subscribe({
-      next: () => {
-        this.saved = true;
-        this.showAlert('Contenu enregistré avec succès !', 'success');
-        setTimeout(() => this.saved = false, 3500);
-      },
-      error: () => this.showAlert("Erreur de sauvegarde", 'error')
-    });
+  ngOnDestroy() {
+    this.setPhotoFile(null);
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
   toggleStatus(section: string) {

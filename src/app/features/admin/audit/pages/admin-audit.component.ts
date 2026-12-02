@@ -30,6 +30,10 @@ import {
             <div class="min-w-0">
               <h1 class="text-[17px] font-black text-gray-900 leading-tight">Journal d'Audit &amp; Traçabilité</h1>
               <p class="text-[12px] text-gray-500 mt-0.5">Historique inaltérable de toutes les opérations</p>
+              <div class="flex flex-wrap gap-1.5 mt-1.5">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Immuable</span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/60"><i class="fa-solid fa-user-shield text-[9px]"></i>Gestionnaires &amp; Profils uniquement</span>
+              </div>
             </div>
           </div>
           <div class="relative flex items-center gap-2 mt-3 pl-[68px]">
@@ -82,11 +86,11 @@ import {
         </div>
 
         <p class="text-[14px] font-black text-gray-900 mb-2 flex items-center gap-2"><i class="fa-solid fa-table-cells-large text-emerald-600"></i> Catégories :</p>
-        <div class="flex gap-2 overflow-x-auto pb-1 mb-3 -mx-1 px-1">
-          <button *ngFor="let cat of categoryTabs" (click)="setCategoryFilter(cat.id)"
-            class="shrink-0 px-3.5 py-2 rounded-full text-[12px] font-bold flex items-center gap-1.5 leading-tight transition"
-            [ngClass]="selectedCategory === cat.id ? 'bg-emerald-800 text-white shadow-sm' : 'bg-gray-100 text-gray-700'">
-            <i [class]="cat.icon"></i> {{ cat.label }}
+        <div class="chip-scroller mb-3" role="tablist">
+          <button *ngFor="let cat of categoryTabs" (click)="setCategoryFilter(cat.id)" role="tab" [attr.aria-selected]="selectedCategory === cat.id"
+            class="h-10 px-4 rounded-full text-[13px] font-bold flex items-center gap-2 whitespace-nowrap border transition-all active:scale-95"
+            [ngClass]="selectedCategory === cat.id ? 'bg-emerald-800 border-emerald-800 text-white shadow-[0_3px_8px_rgba(6,95,70,0.22)]' : 'bg-white border-gray-200 text-gray-700 shadow-[0_1px_3px_rgba(0,0,0,0.04)]'">
+            <i [class]="cat.icon" class="text-[12px]" [ngClass]="selectedCategory === cat.id ? 'text-emerald-200' : 'text-emerald-700'"></i> {{ cat.label }}
           </button>
         </div>
 
@@ -108,7 +112,17 @@ import {
           </label>
           <label class="relative bg-white border border-gray-100 rounded-2xl pl-9 pr-2 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex items-center">
             <i class="fa-regular fa-calendar absolute left-3 text-gray-500 text-sm"></i>
-            <input type="date" [(ngModel)]="startDate" (change)="onFilterChange()" aria-label="À partir du" class="w-full bg-transparent text-[12px] font-semibold text-gray-700 focus:outline-none" />
+            <input type="date" [(ngModel)]="startDate" (change)="onFilterChange()" aria-label="Du (date de début)" title="Du" class="w-full bg-transparent text-[12px] font-semibold text-gray-700 focus:outline-none" />
+          </label>
+          <label class="relative bg-white border border-gray-100 rounded-2xl pl-9 pr-2 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex items-center">
+            <i class="fa-regular fa-calendar-check absolute left-3 text-gray-500 text-sm"></i>
+            <input type="date" [(ngModel)]="endDate" (change)="onFilterChange()" aria-label="Au (date de fin)" title="Au" class="w-full bg-transparent text-[12px] font-semibold text-gray-700 focus:outline-none" />
+          </label>
+          <label class="relative bg-white border border-gray-100 rounded-2xl pl-9 pr-2 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex items-center">
+            <i class="fa-solid fa-list-ol absolute left-3 text-gray-500 text-sm"></i>
+            <select [(ngModel)]="limit" (change)="onFilterChange()" aria-label="Nombre par page" class="w-full bg-transparent text-[12px] font-semibold text-gray-700 focus:outline-none">
+              <option [value]="25">25 par page</option><option [value]="50">50 par page</option><option [value]="100">100 par page</option>
+            </select>
           </label>
         </div>
         <button (click)="hasActiveFilters ? resetFilters() : onFilterChange()" class="w-full py-3 rounded-2xl font-bold text-[14px] flex items-center justify-center gap-2 mb-3 border"

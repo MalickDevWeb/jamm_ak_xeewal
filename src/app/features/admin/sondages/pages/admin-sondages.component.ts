@@ -9,6 +9,7 @@ import { FormsModule } from '@angular/forms';
 import { AdminDataService } from '../../../../core/services/admin-data.service';
 import { RbacService } from '../../../../core/services/rbac.service';
 import { CloudinaryUploadService } from '../../../../core/services/cloudinary-upload.service';
+import { BackgroundSaveService, BackgroundFile, BackgroundJob } from '../../../../core/services/background-save.service';
 
 @Component({
   selector: 'app-admin-sondages',
@@ -163,7 +164,7 @@ import { CloudinaryUploadService } from '../../../../core/services/cloudinary-up
              </div>
              Créer un sondage
           </h3>
-          <button (click)="showModal = false" [disabled]="isSubmitting" class="text-gray-400 hover:text-gray-600 w-8 h-8 flex items-center justify-center rounded-xl hover:bg-gray-100 transition-colors disabled:opacity-50">
+          <button (click)="closeFormModal()" class="text-gray-400 hover:text-gray-600 w-8 h-8 flex items-center justify-center rounded-xl hover:bg-gray-100 transition-colors">
             <i class="fa-solid fa-xmark text-lg"></i>
           </button>
         </div>
@@ -173,7 +174,7 @@ import { CloudinaryUploadService } from '../../../../core/services/cloudinary-up
           <div>
             <label class="block text-[13px] font-bold text-gray-700 mb-1.5">Image d'illustration <span class="text-gray-400 font-normal">(Optionnel)</span></label>
             <div class="relative group cursor-pointer" (click)="fileInput.click()">
-              <input #fileInput type="file" accept="image/*" class="hidden" (change)="onFileSelected($event)" [disabled]="isUploadingImage">
+              <input #fileInput type="file" accept="image/*" class="hidden" (change)="onFileSelected($event)">
               
               <div *ngIf="!selectedImagePreview && !formData.imageUrl" class="w-full h-32 border-2 border-dashed border-gray-300 rounded-xl bg-gray-50 hover:bg-gray-100 flex flex-col items-center justify-center transition-colors">
                 <i class="fa-solid fa-cloud-arrow-up text-2xl text-gray-400 mb-2"></i>
@@ -186,13 +187,8 @@ import { CloudinaryUploadService } from '../../../../core/services/cloudinary-up
                   <span class="text-white text-sm font-bold"><i class="fa-solid fa-pen mr-2"></i>Changer l'image</span>
                 </div>
               </div>
-              
-              <div *ngIf="isUploadingImage" class="absolute inset-0 bg-white/80 rounded-xl flex flex-col items-center justify-center backdrop-blur-sm border border-gray-200">
-                <div class="w-8 h-8 border-4 border-gray-200 border-t-[#008d36] rounded-full animate-spin mb-2"></div>
-                <span class="text-xs font-bold text-gray-600">{{ uploadProgress }}%</span>
-              </div>
             </div>
-            <button *ngIf="(selectedImagePreview || formData.imageUrl) && !isUploadingImage" (click)="removeImage($event)" class="mt-2 text-xs font-bold text-red-500 hover:text-red-700 flex items-center gap-1">
+            <button *ngIf="selectedImagePreview || formData.imageUrl" (click)="removeImage($event)" class="mt-2 text-xs font-bold text-red-500 hover:text-red-700 flex items-center gap-1">
               <i class="fa-solid fa-trash-can"></i> Supprimer l'image
             </button>
           </div>
@@ -209,10 +205,9 @@ import { CloudinaryUploadService } from '../../../../core/services/cloudinary-up
           </div>
           
           <div class="flex justify-end gap-3 pt-2">
-            <button (click)="showModal = false" [disabled]="isSubmitting" class="px-5 py-2.5 text-sm font-bold text-gray-600 bg-white border border-gray-200 hover:bg-gray-50 rounded-xl transition-colors shadow-sm disabled:opacity-50">Annuler</button>
-            <button (click)="submitForm()" [disabled]="isSubmitting || isUploadingImage" class="px-6 py-2.5 text-sm font-bold text-white bg-[#022c16] hover:bg-[#008d36] rounded-xl transition-colors shadow-sm flex items-center gap-2 disabled:opacity-50">
-              <span *ngIf="isSubmitting" class="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
-              <i *ngIf="!isSubmitting" class="fa-solid fa-check"></i> {{ isSubmitting ? 'Publication...' : 'Publier' }}
+            <button (click)="closeFormModal()" class="px-5 py-2.5 text-sm font-bold text-gray-600 bg-white border border-gray-200 hover:bg-gray-50 rounded-xl transition-colors shadow-sm">Annuler</button>
+            <button (click)="submitForm()" class="px-6 py-2.5 text-sm font-bold text-white bg-[#022c16] hover:bg-[#008d36] rounded-xl transition-colors shadow-sm flex items-center gap-2">
+              <i class="fa-solid fa-check"></i> Publier
             </button>
           </div>
         </div>
@@ -227,7 +222,6 @@ export class AdminsondagesComponent implements OnInit, OnDestroy {
   sondages: any[] = [];
   total = 0;
   isLoading = true;
-  isSubmitting = false;
 
   showModal = false;
   formData = {
@@ -239,8 +233,6 @@ export class AdminsondagesComponent implements OnInit, OnDestroy {
   // Upload State
   selectedImageFile: File | null = null;
   selectedImagePreview: string | null = null;
-  isUploadingImage = false;
-  uploadProgress = 0;
   
   // Alert State
   alertMessage = '';
@@ -307,10 +299,22 @@ export class AdminsondagesComponent implements OnInit, OnDestroy {
     private adminData: AdminDataService,
     public rbac: RbacService,
     private uploadService: CloudinaryUploadService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private bgSave: BackgroundSaveService
   ) {}
 
-  ngOnInit() { this.refreshData(); }
+  ngOnInit() {
+    this.refreshData();
+    // Rafraîchir la liste quand un enregistrement en arrière-plan réussit
+    this.bgSave.completed$.pipe(takeUntil(this.destroy$)).subscribe((job) => {
+      if (job.spec.module === 'sondages') this.refreshData();
+    });
+    // « Corriger » depuis le panneau des enregistrements
+    this.bgSave.editRequested$.pipe(takeUntil(this.destroy$)).subscribe((module) => {
+      if (module === 'sondages') this.restoreFromJob(this.bgSave.takeEditRequest('sondages'));
+    });
+    this.restoreFromJob(this.bgSave.takeEditRequest('sondages'));
+  }
 
   refreshData() {
     this.adminData.getSondages().pipe(
@@ -343,10 +347,9 @@ export class AdminsondagesComponent implements OnInit, OnDestroy {
 
   action(type: string, id?: string) {
     if (type === 'Créer un sondage') {
-      this.formData = { question: '', optionsStr: '', imageUrl: '' };
-      this.selectedImageFile = null;
-      this.selectedImagePreview = null;
+      this.resetForm();
       this.showModal = true;
+      this.cdr.markForCheck();
     } else if (type === 'Clôturer' && id) {
       this.isLoading = true;
       this.adminData.updateEntity('sondages', id, { statut: 'CLOTURE' }).pipe(
@@ -400,85 +403,104 @@ export class AdminsondagesComponent implements OnInit, OnDestroy {
 
   onFileSelected(event: any) {
     const file = event.target.files?.[0];
+    if (file) this.setImageFile(file);
+    // Permet de re-sélectionner le même fichier après une suppression
+    if (event.target) event.target.value = '';
+  }
+
+  /** Garde l'image EN LOCAL (aperçu uniquement) : elle ne sera envoyée qu'à l'enregistrement. */
+  private setImageFile(file: File | null) {
+    this.selectedImageFile = file;
+    this.selectedImagePreview = null;
     if (file) {
-      this.selectedImageFile = file;
       const reader = new FileReader();
       reader.onload = (e: any) => {
+        if (this.selectedImageFile !== file) return; // image changée entre-temps
         this.selectedImagePreview = e.target.result;
         this.cdr.markForCheck();
       };
       reader.readAsDataURL(file);
     }
+    this.cdr.markForCheck();
   }
 
   removeImage(event?: Event) {
     if (event) {
       event.stopPropagation();
     }
-    this.selectedImageFile = null;
-    this.selectedImagePreview = null;
+    this.setImageFile(null);
     this.formData.imageUrl = '';
     this.cdr.markForCheck();
   }
 
-  async submitForm() {
+  private resetForm() {
+    this.formData = { question: '', optionsStr: '', imageUrl: '' };
+    this.setImageFile(null);
+  }
+
+  closeFormModal() {
+    this.showModal = false;
+    this.resetForm();
+    this.cdr.markForCheck();
+  }
+
+  /** Rouvre le formulaire à l'identique après un enregistrement en échec (« Corriger »). */
+  private restoreFromJob(job: BackgroundJob | null) {
+    const snap = job?.spec.snapshot;
+    if (!snap) return;
+    this.formData = { ...snap.formData };
+    this.setImageFile(snap.imageFile || null);
+    this.showModal = true;
+    this.cdr.markForCheck();
+  }
+
+  /**
+   * Enregistrement en ARRIÈRE-PLAN : le formulaire se ferme tout de suite, l'admin peut saisir
+   * le sondage suivant. L'image est envoyée puis le sondage est enregistré ; en cas d'échec,
+   * l'image envoyée est supprimée et « Corriger » rouvre ce formulaire avec tout ce qui a été saisi.
+   */
+  submitForm() {
     if (!this.formData.question || !this.formData.optionsStr) {
       this.showAlert('Veuillez remplir tous les champs obligatoires', 'error');
       return;
     }
-    
+
     const options = this.formData.optionsStr.split(',').map(o => o.trim()).filter(o => o.length > 0);
     if (options.length < 2) {
       this.showAlert('Veuillez renseigner au moins 2 options', 'error');
       return;
     }
 
-    this.isSubmitting = true;
-    this.cdr.markForCheck();
-
-    // 1. Upload de l'image si elle a été sélectionnée
-    if (this.selectedImageFile) {
-      this.isUploadingImage = true;
-      try {
-        const result = await this.uploadService.uploadDirect(
-          this.selectedImageFile, 
-          this.selectedImageFile.name,
-          (percent) => {
-            this.uploadProgress = percent;
-            this.cdr.markForCheck();
-          }
-        );
-        this.formData.imageUrl = result.url;
-      } catch (err: any) {
-        this.showAlert(err.message || 'Erreur lors du téléchargement de l\'image', 'error');
-        this.isUploadingImage = false;
-        this.isSubmitting = false;
-        this.cdr.markForCheck();
-        return; // on arrête l'enregistrement du sondage si l'image plante
-      }
-      this.isUploadingImage = false;
-    }
-
-    // 2. Enregistrement du sondage
-    this.adminData.createEntity('sondages', { 
-      question: this.formData.question, 
+    const data: Record<string, any> = {
+      question: this.formData.question,
       options,
       imageUrl: this.formData.imageUrl || undefined
-    }).pipe(
-      takeUntil(this.destroy$)
-    ).subscribe({
-      next: () => {
-        this.isSubmitting = false;
-        this.showModal = false;
-        this.showAlert('Sondage créé avec succès', 'success');
-        this.refreshData();
+    };
+
+    const files: BackgroundFile[] = [];
+    if (this.selectedImageFile) {
+      files.push({
+        field: 'imageUrl',
+        file: this.selectedImageFile,
+        uploader: async (file) => (await this.uploadService.uploadDirect(file, file.name)).url,
+      });
+    }
+
+    this.bgSave.enqueue({
+      module: 'sondages',
+      route: '/admin/sondages',
+      label: `Création du sondage « ${this.formData.question} »`,
+      payload: data,
+      files,
+      save: (payload) => this.adminData.createEntity('sondages', payload),
+      snapshot: {
+        formData: { ...this.formData },
+        imageFile: this.selectedImageFile,
       },
-      error: () => {
-        this.isSubmitting = false;
-        this.showAlert('Erreur lors de la création du sondage', 'error');
-        this.cdr.markForCheck();
-      }
     });
+
+    // Le formulaire est libéré immédiatement pour la saisie suivante
+    this.closeFormModal();
   }
 
   ngOnDestroy() {

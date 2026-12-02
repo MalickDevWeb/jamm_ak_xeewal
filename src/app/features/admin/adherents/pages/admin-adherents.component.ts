@@ -8,6 +8,7 @@ import { jsPDF } from 'jspdf';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminDataService } from '../../../../core/services/admin-data.service';
+import { BackgroundSaveService, BackgroundFile, BackgroundJob } from '../../../../core/services/background-save.service';
 import { RbacService } from '../../../../core/services/rbac.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { AlertPopupComponent, AlertType } from '../../../../shared/components/alert-popup/alert-popup.component';
@@ -37,19 +38,24 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
     <div class="grid grid-cols-2 gap-3 mb-4">
       <div class="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-3 flex items-center gap-3 min-w-0">
         <div class="w-11 h-11 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0"><i class="fa-solid fa-users text-[#008d36]"></i></div>
-        <div class="min-w-0"><p class="text-xl font-black text-gray-900 leading-none">{{ total }}</p><p class="text-[11px] text-gray-500 mt-1 truncate">Total adhérents</p></div>
+        <div class="min-w-0"><p class="text-xl font-black text-gray-900 leading-none">{{ total }}</p><p class="text-[11px] text-gray-500 mt-1 leading-tight">Total adhérents</p></div>
       </div>
       <div class="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-3 flex items-center gap-3 min-w-0">
         <div class="w-11 h-11 rounded-full bg-blue-50 flex items-center justify-center shrink-0"><i class="fa-regular fa-calendar-check text-blue-600"></i></div>
-        <div class="min-w-0"><p class="text-xl font-black text-gray-900 leading-none">{{ stats.thisMonth }}</p><p class="text-[11px] text-gray-500 mt-1 truncate">Nouveaux ce mois</p></div>
+        <div class="min-w-0"><p class="text-xl font-black text-gray-900 leading-none">{{ stats.thisMonth }}</p><p class="text-[11px] text-gray-500 mt-1 leading-tight">Nouveaux ce mois</p></div>
       </div>
       <div class="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-3 flex items-center gap-3 min-w-0">
         <div class="w-11 h-11 rounded-full bg-orange-50 flex items-center justify-center shrink-0"><i class="fa-solid fa-location-dot text-orange-500"></i></div>
-        <div class="min-w-0"><p class="text-xl font-black text-gray-900 leading-none">{{ stats.quartiers }}</p><p class="text-[11px] text-gray-500 mt-1 truncate">Quartiers</p></div>
+        <div class="min-w-0"><p class="text-xl font-black text-gray-900 leading-none">{{ stats.quartiers }}</p><p class="text-[11px] text-gray-500 mt-1 leading-tight">Quartiers</p></div>
       </div>
       <div class="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-3 flex items-center gap-3 min-w-0">
         <div class="w-11 h-11 rounded-full bg-violet-50 flex items-center justify-center shrink-0"><i class="fa-regular fa-id-card text-violet-600"></i></div>
-        <div class="min-w-0"><p class="text-xl font-black text-gray-900 leading-none">{{ stats.pieces }}</p><p class="text-[11px] text-gray-500 mt-1 truncate">Pièces d'identité</p></div>
+        <div class="min-w-0"><p class="text-xl font-black text-gray-900 leading-none">{{ stats.pieces }}</p><p class="text-[11px] text-gray-500 mt-1 leading-tight">Pièces d'identité</p></div>
+      </div>
+      <div class="col-span-2 bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-3 flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0"><i class="fa-regular fa-circle-check text-[#008d36]"></i></div>
+        <div class="min-w-0 flex-1"><p class="text-xl font-black text-gray-900 leading-none">{{ stats.actifs }}</p><p class="text-[11px] text-gray-500 mt-1 leading-tight">Membres actifs</p></div>
+        <span class="text-[12px] font-bold text-[#008d36] shrink-0">{{ stats.actifsPct }}% du total</span>
       </div>
     </div>
 
@@ -66,7 +72,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
         class="w-full bg-white border border-gray-100 rounded-full pl-11 pr-4 py-3 text-[14px] text-gray-700 shadow-[0_2px_10px_rgba(0,0,0,0.03)] focus:outline-none focus:border-[#008d36]">
     </div>
 
-    <div class="flex gap-2 overflow-x-auto pb-1 mb-4 -mx-1 px-1">
+    <div class="chip-scroller mb-4">
       <label class="relative shrink-0 rounded-full flex items-center gap-2 pl-3 pr-8 py-2 text-[13px] font-bold" [ngClass]="filterStatut ? 'bg-[#0b7a35] text-white' : 'bg-[#0b7a35] text-white'">
         <i class="fa-solid fa-table-cells-large text-xs"></i>{{ filterStatut ? statutLabel(filterStatut) : 'Tous' }}
         <i class="fa-solid fa-chevron-down text-[10px] absolute right-3"></i>
@@ -213,7 +219,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
   </div>
 
   <!-- Select All Bar -->
-  <div *ngIf="!isLoading && adherents.length > 0" class="mb-4 hidden md:flex items-center gap-3 bg-white p-4 rounded-2xl border border-gray-100">
+  <div *ngIf="!isLoading && adherents.length > 0" class="mb-4 flex items-center gap-3 bg-white p-4 rounded-2xl border border-gray-100">
     <input type="checkbox" [checked]="selectedIds.size === adherents.length && adherents.length > 0" (change)="toggleAllSelection()" class="w-4 h-4 cursor-pointer accent-[#008d36]">
     <span class="text-sm font-semibold text-gray-600">Sélectionner tout ({{ adherents.length }})</span>
     <span *ngIf="selectedIds.size > 0" class="ml-2 text-xs font-bold text-red-600 bg-red-50 px-2 py-1 rounded-lg">{{ selectedIds.size }} sélectionné(s)</span>
@@ -390,7 +396,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
       </ng-container>
       <button (click)="goToPage(currentPage + 1)" [disabled]="currentPage === totalPages" aria-label="Page suivante" class="w-10 h-10 md:w-8 md:h-8 rounded-full md:rounded-lg bg-white shadow-sm border border-gray-100 flex items-center justify-center text-gray-500 disabled:opacity-40"><i class="fa-solid fa-chevron-right text-[11px]"></i></button>
     </nav>
-    <label class="hidden md:flex order-3 bg-white border border-gray-200 rounded-xl px-4 py-2 items-center gap-2 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+    <label class="flex order-3 bg-white border border-gray-200 rounded-full md:rounded-xl px-4 py-2 items-center gap-2 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
       <select [(ngModel)]="pageSize" (ngModelChange)="onFiltersChange()" class="text-[13px] font-semibold text-gray-700 bg-transparent focus:outline-none cursor-pointer" aria-label="Nombre par page">
         <option [ngValue]="10">10 par page</option><option [ngValue]="25">25 par page</option><option [ngValue]="50">50 par page</option><option [ngValue]="100">100 par page</option>
       </select>
@@ -405,7 +411,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
     <div class="bg-white rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden animate-fade-in-up">
       <div class="px-6 py-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
         <h3 class="font-black text-gray-900 text-lg">{{ isEditing ? 'Modifier l\\'adhérent' : 'Nouvel Adhérent' }}</h3>
-        <button (click)="showModal = false" class="text-gray-400 hover:text-gray-700 transition-colors w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100"><i class="fa-solid fa-xmark"></i></button>
+        <button (click)="closeFormModal()" class="text-gray-400 hover:text-gray-700 transition-colors w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="p-6 space-y-4">
         <!-- Forms fields with white background, gray borders -->
@@ -462,38 +468,44 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
           </div>
         </div>
         <div>
-          <label class="block text-xs font-bold text-gray-700 mb-2">Pièce d'identité (optionnel)</label>
+          <label class="block text-xs font-bold text-gray-700 mb-1">Pièce d'identité (optionnel)</label>
+          <p class="text-[11px] text-gray-400 mb-2">Les images restent sur cet appareil et ne sont envoyées qu'au moment de l'enregistrement.</p>
           <div class="grid grid-cols-2 gap-4">
             <div>
-              <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Recto</label>
-              <div *ngIf="formData.carteRectoUrl" class="mb-2 relative w-full h-24 rounded-xl border border-gray-200 overflow-hidden group">
-                 <img [src]="formData.carteRectoUrl" class="w-full h-full object-cover">
-                 <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                   <button (click)="formData.carteRectoUrl = ''" class="text-white text-xs font-bold px-3 py-1 bg-red-500 rounded-lg"><i class="fa-solid fa-trash"></i></button>
-                 </div>
+              <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">recto</label>
+              <div *ngIf="idPreviews.recto || formData.carteRectoUrl" class="mb-2 relative w-full h-24 rounded-xl border border-gray-200 overflow-hidden bg-gray-50">
+                <img [src]="idPreviews.recto || formData.carteRectoUrl" alt="Pièce d'identité (recto)" class="w-full h-full object-cover">
+                <span *ngIf="idFiles.recto" class="absolute left-1.5 bottom-1.5 text-[9px] font-bold bg-white/90 text-gray-700 px-1.5 py-0.5 rounded">Envoyée à l'enregistrement</span>
+                <button type="button" (click)="removeIdCard('recto')" aria-label="Retirer le recto" class="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-red-500 text-white text-xs shadow flex items-center justify-center">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
               </div>
               <input type="file" (change)="onUploadIdCard($event, 'recto')" accept="image/*" class="hidden" #rectoInput>
-              <button *ngIf="!formData.carteRectoUrl" (click)="rectoInput.click()" [disabled]="isUploadingRecto" class="w-full px-4 py-2.5 bg-gray-50 border border-dashed border-gray-300 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-100 hover:border-gray-400 transition-all flex items-center justify-center gap-2">
-                <i class="fa-solid fa-cloud-arrow-up text-lg"></i> {{ isUploadingRecto ? 'Upload en cours...' : 'Uploader Recto' }}
+              <button *ngIf="!idPreviews.recto && !formData.carteRectoUrl" type="button" (click)="rectoInput.click()" class="w-full px-4 py-2.5 bg-gray-50 border border-dashed border-gray-300 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-100 hover:border-gray-400 transition-all flex items-center justify-center gap-2">
+                <i class="fa-solid fa-image text-lg"></i> Choisir le recto
               </button>
+              <button *ngIf="idPreviews.recto || formData.carteRectoUrl" type="button" (click)="rectoInput.click()" class="w-full text-[11px] font-bold text-[#008d36] py-1">Remplacer</button>
             </div>
             <div>
-              <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Verso</label>
-              <div *ngIf="formData.carteVersoUrl" class="mb-2 relative w-full h-24 rounded-xl border border-gray-200 overflow-hidden group">
-                 <img [src]="formData.carteVersoUrl" class="w-full h-full object-cover">
-                 <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                   <button (click)="formData.carteVersoUrl = ''" class="text-white text-xs font-bold px-3 py-1 bg-red-500 rounded-lg"><i class="fa-solid fa-trash"></i></button>
-                 </div>
+              <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">verso</label>
+              <div *ngIf="idPreviews.verso || formData.carteVersoUrl" class="mb-2 relative w-full h-24 rounded-xl border border-gray-200 overflow-hidden bg-gray-50">
+                <img [src]="idPreviews.verso || formData.carteVersoUrl" alt="Pièce d'identité (verso)" class="w-full h-full object-cover">
+                <span *ngIf="idFiles.verso" class="absolute left-1.5 bottom-1.5 text-[9px] font-bold bg-white/90 text-gray-700 px-1.5 py-0.5 rounded">Envoyée à l'enregistrement</span>
+                <button type="button" (click)="removeIdCard('verso')" aria-label="Retirer le verso" class="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-red-500 text-white text-xs shadow flex items-center justify-center">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
               </div>
               <input type="file" (change)="onUploadIdCard($event, 'verso')" accept="image/*" class="hidden" #versoInput>
-              <button *ngIf="!formData.carteVersoUrl" (click)="versoInput.click()" [disabled]="isUploadingVerso" class="w-full px-4 py-2.5 bg-gray-50 border border-dashed border-gray-300 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-100 hover:border-gray-400 transition-all flex items-center justify-center gap-2">
-                <i class="fa-solid fa-cloud-arrow-up text-lg"></i> {{ isUploadingVerso ? 'Upload en cours...' : 'Uploader Verso' }}
+              <button *ngIf="!idPreviews.verso && !formData.carteVersoUrl" type="button" (click)="versoInput.click()" class="w-full px-4 py-2.5 bg-gray-50 border border-dashed border-gray-300 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-100 hover:border-gray-400 transition-all flex items-center justify-center gap-2">
+                <i class="fa-solid fa-image text-lg"></i> Choisir le verso
               </button>
+              <button *ngIf="idPreviews.verso || formData.carteVersoUrl" type="button" (click)="versoInput.click()" class="w-full text-[11px] font-bold text-[#008d36] py-1">Remplacer</button>
             </div>
           </div>
+          <p *ngIf="idFileError" class="text-[11px] text-red-600 mt-2">{{ idFileError }}</p>
         </div>
         <div class="mt-8 flex justify-end gap-3 pt-2">
-          <button (click)="showModal = false" class="px-5 py-2.5 text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors">Annuler</button>
+          <button (click)="closeFormModal()" class="px-5 py-2.5 text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors">Annuler</button>
           <button (click)="submitForm()" class="px-5 py-2.5 text-sm font-bold text-white bg-[#022c16] hover:bg-[#008d36] rounded-xl transition-colors shadow-lg">
             {{ isEditing ? 'Enregistrer' : 'Ajouter un adhérent' }}
           </button>
@@ -914,39 +926,80 @@ export class AdminadherentsComponent implements OnInit, OnDestroy {
   isUploadingRecto = false;
   isUploadingVerso = false;
 
-  onUploadIdCard(event: Event, side: 'recto' | 'verso') {
-    const file = (event.target as HTMLInputElement).files?.[0];
-    if (file) {
-       if (side === 'recto') this.isUploadingRecto = true;
-       else this.isUploadingVerso = true;
-       this.cdr.markForCheck();
+  // ===== Pièce d'identité : fichiers gardés EN LOCAL jusqu'à l'enregistrement =====
+  idFiles: { recto: File | null; verso: File | null } = { recto: null, verso: null };
+  idPreviews: { recto: string; verso: string } = { recto: '', verso: '' };
+  private originalIdUrls: { recto: string; verso: string } = { recto: '', verso: '' };
+  idFileError = '';
 
-       this.adminData.uploadMedia(file).subscribe({
-         next: (res: any) => {
-           if (res.success) {
-             if (side === 'recto') this.formData.carteRectoUrl = res.data.url;
-             else this.formData.carteVersoUrl = res.data.url;
-             this.showAlertMethod('success', 'Succès', 'Image uploadée avec succès !');
-           }
-           if (side === 'recto') this.isUploadingRecto = false;
-           else this.isUploadingVerso = false;
-           this.cdr.markForCheck();
-         },
-         error: () => {
-           this.showAlertMethod('error', 'Erreur', "Erreur lors de l'upload de l'image");
-           if (side === 'recto') this.isUploadingRecto = false;
-           else this.isUploadingVerso = false;
-           this.cdr.markForCheck();
-         }
-       });
-    }
+  onUploadIdCard(event: Event, side: 'recto' | 'verso') {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = ''; // permet de re-choisir le même fichier
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { this.idFileError = 'Seules les images sont acceptées.'; this.cdr.markForCheck(); return; }
+    if (file.size > 15 * 1024 * 1024) { this.idFileError = 'Image trop lourde (15 Mo maximum).'; this.cdr.markForCheck(); return; }
+    this.idFileError = '';
+    this.setIdFile(side, file);
   }
+
+  removeIdCard(side: 'recto' | 'verso') {
+    this.setIdFile(side, null);
+    if (side === 'recto') this.formData.carteRectoUrl = ''; else this.formData.carteVersoUrl = '';
+    this.cdr.markForCheck();
+  }
+
+  private setIdFile(side: 'recto' | 'verso', file: File | null) {
+    if (this.idPreviews[side]) URL.revokeObjectURL(this.idPreviews[side]);
+    this.idFiles[side] = file;
+    this.idPreviews[side] = file ? URL.createObjectURL(file) : '';
+    this.cdr.markForCheck();
+  }
+
+  private resetIdFiles(original: { recto: string; verso: string } = { recto: '', verso: '' }) {
+    (['recto', 'verso'] as const).forEach((side) => { if (this.idPreviews[side]) URL.revokeObjectURL(this.idPreviews[side]); });
+    this.idFiles = { recto: null, verso: null };
+    this.idPreviews = { recto: '', verso: '' };
+    this.originalIdUrls = { ...original };
+    this.idFileError = '';
+  }
+
+  closeFormModal() {
+    this.showModal = false;
+    this.resetIdFiles();
+    this.cdr.markForCheck();
+  }
+
+  /** Rouvre le formulaire à l'identique après un enregistrement en échec (« Corriger »). */
+  private restoreFromJob(job: BackgroundJob | null) {
+    const snap = job?.spec.snapshot;
+    if (!snap) return;
+    this.isEditing = snap.isEditing;
+    this.editingId = snap.editingId;
+    this.formData = { ...snap.formData };
+    this.resetIdFiles(snap.originalIdUrls);
+    if (snap.idFiles?.recto) this.setIdFile('recto', snap.idFiles.recto);
+    if (snap.idFiles?.verso) this.setIdFile('verso', snap.idFiles.verso);
+    this.showModal = true;
+    this.cdr.markForCheck();
+  }
+
   constructor(private adminData: AdminDataService,
     public rbac: RbacService,
-    private bulkDelete: BulkDeleteService, private cdr: ChangeDetectorRef) {}
+    private bulkDelete: BulkDeleteService, private cdr: ChangeDetectorRef,
+    private bgSave: BackgroundSaveService) {}
 
   ngOnInit() {
     this.refreshData();
+    // Rafraîchir la liste quand un enregistrement en arrière-plan réussit
+    this.bgSave.completed$.pipe(takeUntil(this.destroy$)).subscribe((job) => {
+      if (job.spec.module === 'adherents') this.refreshData();
+    });
+    // « Corriger » depuis le panneau des enregistrements
+    this.bgSave.editRequested$.pipe(takeUntil(this.destroy$)).subscribe((module) => {
+      if (module === 'adherents') this.restoreFromJob(this.bgSave.takeEditRequest('adherents'));
+    });
+    this.restoreFromJob(this.bgSave.takeEditRequest('adherents'));
   }
 
   refreshData(forceRefresh: boolean = false) {
@@ -985,6 +1038,7 @@ export class AdminadherentsComponent implements OnInit, OnDestroy {
     this.isEditing = false;
     this.editingId = null;
     this.formData = { prenom: '', nom: '', telephone: '', quartier: '', profession: '', competences: '', disponibilite: '', carteRectoUrl: '', carteVersoUrl: '', statut: 'NOUVEAU' };
+    this.resetIdFiles();
     this.showModal = true;
   }
 
@@ -1004,6 +1058,7 @@ export class AdminadherentsComponent implements OnInit, OnDestroy {
       carteVersoUrl: adherent.carteVersoUrl || '',
       statut: adherent.statut || 'NOUVEAU'
     };
+    this.resetIdFiles({ recto: adherent.carteRectoUrl || '', verso: adherent.carteVersoUrl || '' });
     this.showModal = true;
   }
 
@@ -1183,13 +1238,20 @@ export class AdminadherentsComponent implements OnInit, OnDestroy {
     this.confirmActionId = null;
   }
 
+  /**
+   * Enregistrement en ARRIÈRE-PLAN : le formulaire se ferme tout de suite, l'admin peut saisir
+   * l'adhérent suivant. Les images sont envoyées puis l'adhérent est enregistré ; en cas d'échec,
+   * les images envoyées sont supprimées et « Corriger » rouvre ce formulaire avec tout ce qui a été saisi.
+   */
   submitForm() {
     if (!this.formData.prenom || !this.formData.nom || !this.formData.telephone || !this.formData.quartier) {
       this.showAlertMethod('warning', 'Attention', 'Veuillez remplir les champs obligatoires');
       return;
     }
 
-    const data = {
+    const isEditing = this.isEditing && !!this.editingId;
+    const editingId = this.editingId;
+    const data: Record<string, any> = {
       prenom: this.formData.prenom,
       nom: this.formData.nom,
       telephone: this.formData.telephone,
@@ -1202,32 +1264,42 @@ export class AdminadherentsComponent implements OnInit, OnDestroy {
       statut: this.formData.statut || 'NOUVEAU'
     };
 
-    this.isLoading = true;
-    this.showModal = false;
+    const files: BackgroundFile[] = [];
+    if (this.idFiles.recto) files.push({ field: 'carteRectoUrl', file: this.idFiles.recto });
+    if (this.idFiles.verso) files.push({ field: 'carteVersoUrl', file: this.idFiles.verso });
 
-    if (this.isEditing && this.editingId) {
-      this.adminData.updateEntity('adherents', this.editingId, data).subscribe({
-        next: () => {
-          this.refreshData();
-          this.showAlertMethod('success', 'Succès', 'Adhérent modifié avec succès');
-        },
-        error: () => {
-          this.showAlertMethod('error', 'Erreur', 'Erreur lors de la modification');
-          this.cdr.markForCheck();
-        }
-      });
-    } else {
-      this.adminData.createEntity('adherents', data).subscribe({
-        next: () => {
-          this.refreshData();
-          this.showAlertMethod('success', 'Succès', 'Adhérent ajouté avec succès');
-        },
-        error: () => {
-          this.showAlertMethod('error', 'Erreur', "Erreur lors de l'ajout de l'adhérent");
-          this.cdr.markForCheck();
-        }
-      });
+    // Anciennes images remplacées ou retirées : supprimées de Cloudinary une fois la modification réussie
+    const replaced: string[] = [];
+    if (isEditing) {
+      if (this.originalIdUrls.recto && (this.idFiles.recto || !this.formData.carteRectoUrl)) replaced.push(this.originalIdUrls.recto);
+      if (this.originalIdUrls.verso && (this.idFiles.verso || !this.formData.carteVersoUrl)) replaced.push(this.originalIdUrls.verso);
     }
+
+    const name = `${this.formData.prenom} ${this.formData.nom}`.trim();
+    this.bgSave.enqueue({
+      module: 'adherents',
+      route: '/admin/adherents',
+      label: isEditing ? `Modification de ${name}` : `Ajout de ${name}`,
+      payload: data,
+      files,
+      deleteOnSuccess: replaced,
+      save: (payload) => isEditing
+        ? this.adminData.updateEntity('adherents', editingId as string, payload)
+        : this.adminData.createEntity('adherents', payload),
+      snapshot: {
+        isEditing, editingId,
+        formData: { ...this.formData },
+        idFiles: { ...this.idFiles },
+        originalIdUrls: { ...this.originalIdUrls },
+      },
+    });
+
+    // Le formulaire est libéré immédiatement pour la saisie suivante
+    this.showModal = false;
+    this.isEditing = false;
+    this.editingId = null;
+    this.resetIdFiles();
+    this.cdr.markForCheck();
   }
 
   async downloadIdCard(format: 'png' | 'pdf') {

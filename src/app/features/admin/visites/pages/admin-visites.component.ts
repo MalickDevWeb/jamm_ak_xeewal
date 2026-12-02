@@ -7,7 +7,7 @@ import {
   ElementRef,
   ViewChild,
 } from '@angular/core';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, from, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -17,6 +17,7 @@ import {
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { AlertPopupComponent } from '../../../../shared/components/alert-popup/alert-popup.component';
 import { environment } from '../../../../../environments/environment';
+import { BackgroundSaveService, BackgroundJob } from '../../../../core/services/background-save.service';
 
 @Component({
   selector: 'app-admin-visites',
@@ -340,16 +341,14 @@ import { environment } from '../../../../../environments/environment';
                       class="w-full h-full object-cover"
                       muted
                     ></video>
-                    <div
-                      class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                    <button
+                      type="button"
+                      (click)="removeMedia(i)"
+                      class="absolute top-1 right-1 w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center text-white shadow-lg hover:bg-red-600"
+                      title="Retirer ce média"
                     >
-                      <button
-                        (click)="removeMedia(i)"
-                        class="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center text-white hover:bg-red-600"
-                      >
-                        <i class="fa-solid fa-trash text-xs"></i>
-                      </button>
-                    </div>
+                      <i class="fa-solid fa-trash text-xs"></i>
+                    </button>
                     <div
                       class="absolute bottom-1 left-1 bg-black/60 text-white text-[8px] px-1.5 py-0.5 rounded font-bold uppercase"
                     >
@@ -380,16 +379,14 @@ import { environment } from '../../../../../environments/environment';
                         class="w-full h-full object-cover"
                         muted
                       ></video>
-                      <div
-                        class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                      <button
+                        type="button"
+                        (click)="removeExistingMedia(i)"
+                        class="absolute top-1 right-1 w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center text-white shadow-lg hover:bg-red-600"
+                        title="Retirer ce média"
                       >
-                        <button
-                          (click)="removeExistingMedia(i)"
-                          class="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center text-white hover:bg-red-600"
-                        >
-                          <i class="fa-solid fa-trash text-xs"></i>
-                        </button>
-                      </div>
+                        <i class="fa-solid fa-trash text-xs"></i>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -404,19 +401,13 @@ import { environment } from '../../../../../environments/environment';
               <button
                 (click)="closeModal()"
                 class="flex-1 px-6 py-3 bg-white/10 text-gray-200 rounded-xl text-sm font-bold hover:bg-white/20 transition-all"
-                [disabled]="isSubmitting"
               >
                 Annuler
               </button>
               <button
                 (click)="submitForm()"
                 class="flex-1 px-6 py-3 bg-gradient-to-r from-[#022c16] to-[#034256] text-white rounded-xl text-sm font-bold shadow-lg hover:shadow-xl hover:scale-105 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                [disabled]="isSubmitting || isUploadingFiles"
               >
-                <i
-                  *ngIf="isSubmitting || isUploadingFiles"
-                  class="fa-solid fa-circle-notch fa-spin"
-                ></i>
                 <span>{{ isCreating ? 'Créer' : 'Enregistrer' }}</span>
               </button>
             </div>
@@ -478,8 +469,6 @@ export class AdminVisitesComponent implements OnInit, OnDestroy {
   confirmTitle = 'Confirmer la suppression';
   currentVisiteId: string | null = null;
   isCreating = true;
-  isUploadingFiles = false;
-  isSubmitting = false;
 
   @ViewChild('mediaInput') mediaInput!: ElementRef;
 
@@ -503,10 +492,37 @@ export class AdminVisitesComponent implements OnInit, OnDestroy {
   constructor(
     private adminData: AdminDataService,
     private cdr: ChangeDetectorRef,
+    private bgSave: BackgroundSaveService,
   ) {}
 
   ngOnInit() {
     this.loadVisites();
+    // Rafraîchir la liste quand un enregistrement en arrière-plan réussit
+    this.bgSave.completed$.pipe(takeUntil(this.destroy$)).subscribe((job) => {
+      if (job.spec.module === 'visites') {
+        this.adminData.invalidate('visites');
+        this.refreshData();
+      }
+    });
+    // « Corriger » depuis le panneau des enregistrements
+    this.bgSave.editRequested$.pipe(takeUntil(this.destroy$)).subscribe((module) => {
+      if (module === 'visites') this.restoreFromJob(this.bgSave.takeEditRequest('visites'));
+    });
+    this.restoreFromJob(this.bgSave.takeEditRequest('visites'));
+  }
+
+  /** Rouvre le formulaire à l'identique après un enregistrement en échec (« Corriger »). */
+  private restoreFromJob(job: BackgroundJob | null) {
+    const snap = job?.spec.snapshot;
+    if (!snap) return;
+    this.isCreating = snap.isCreating;
+    this.currentVisiteId = snap.currentVisiteId;
+    this.formData = { ...snap.formData };
+    this.mediaFiles = [...snap.mediaFiles];
+    this.existingMediaUrls = [...snap.existingMediaUrls];
+    this.mediaError = '';
+    this.showModal = true;
+    this.cdr.markForCheck();
   }
 
   trackById(index: number, item: any): string {
@@ -685,65 +701,117 @@ export class AdminVisitesComponent implements OnInit, OnDestroy {
     this.existingMediaUrls.splice(index, 1);
   }
 
-  async submitForm() {
+  /**
+   * Enregistrement en ARRIÈRE-PLAN : le formulaire se ferme tout de suite, l'admin peut saisir
+   * la visite suivante. Les médias (gardés en local jusqu'ici) partent avec la visite dans la même
+   * requête multipart ; en cas d'échec, « Corriger » rouvre ce formulaire avec tout ce qui a été saisi.
+   */
+  submitForm() {
     if (!this.formData.titre) {
       this.mediaError = 'Veuillez saisir un titre.';
       return;
     }
-
-    this.isSubmitting = true;
-    this.isUploadingFiles = true;
     this.mediaError = '';
+
+    // Tout est figé maintenant : le formulaire peut être réutilisé pendant l'envoi
+    const isCreating = this.isCreating;
+    const currentVisiteId = this.currentVisiteId;
+    const formData = { ...this.formData };
+    const mediaFiles = [...this.mediaFiles];
+    const existingMediaUrls = [...this.existingMediaUrls];
+
+    const payload: Record<string, any> = {
+      titre: formData.titre,
+      description: formData.description || '',
+      lieu: formData.lieu || '',
+      date: formData.date || new Date().toISOString(),
+      typeMedia: formData.typeMedia,
+      statut: 'PUBLIE',
+    };
+
+    const name = formData.titre || formData.lieu;
+    this.bgSave.enqueue({
+      module: 'visites',
+      route: '/admin/visites',
+      label: isCreating
+        ? `Ajout de la visite « ${name} »`
+        : `Modification de la visite « ${name} »`,
+      payload,
+      save: (p) => from(this.sendVisite(p, mediaFiles, existingMediaUrls, isCreating, currentVisiteId)),
+      snapshot: { isCreating, currentVisiteId, formData, mediaFiles, existingMediaUrls },
+    });
+
+    // Le formulaire est libéré immédiatement pour la saisie suivante
+    this.showModal = false;
+    this.isCreating = true;
+    this.currentVisiteId = null;
+    this.formData = {
+      titre: '',
+      description: '',
+      lieu: '',
+      date: new Date().toISOString().split('T')[0],
+      typeMedia: 'PHOTOS',
+    };
+    this.mediaFiles = [];
+    this.existingMediaUrls = [];
     this.cdr.markForCheck();
+  }
 
+  /** Envoi multipart (champs + fichiers) vers l'API — requête identique à l'envoi direct d'origine. */
+  private async sendVisite(
+    payload: Record<string, any>,
+    mediaFiles: { blob: File | Blob; name: string }[],
+    existingMediaUrls: string[],
+    isCreating: boolean,
+    currentVisiteId: string | null,
+  ): Promise<any> {
+    // Build FormData with all fields + files
+    const fd = new FormData();
+    fd.append('titre', payload['titre']);
+    fd.append('description', payload['description']);
+    fd.append('lieu', payload['lieu']);
+    fd.append('date', payload['date']);
+    fd.append('typeMedia', payload['typeMedia']);
+    fd.append('statut', payload['statut']);
+
+    // Append all media files
+    mediaFiles.forEach((media) => {
+      fd.append('files', media.blob, media.name);
+    });
+
+    // Also append existing media URLs as a JSON string if in edit mode
+    if (!isCreating && existingMediaUrls.length > 0) {
+      fd.append('existingMediaUrls', JSON.stringify(existingMediaUrls));
+    }
+
+    // Use the combined endpoint
+    const endpoint = isCreating
+      ? `${environment.apiUrl}/visites/with-media`
+      : `${environment.apiUrl}/visites/${currentVisiteId}/with-media`;
+
+    let res: Response;
     try {
-      // Build FormData with all fields + files
-      const fd = new FormData();
-      fd.append('titre', this.formData.titre);
-      fd.append('description', this.formData.description || '');
-      fd.append('lieu', this.formData.lieu || '');
-      fd.append('date', this.formData.date || new Date().toISOString());
-      fd.append('typeMedia', this.formData.typeMedia);
-      fd.append('statut', 'PUBLIE');
-      
-      // Append all media files
-      this.mediaFiles.forEach((media) => {
-        fd.append('files', media.blob, media.name);
-      });
-      
-      // Also append existing media URLs as a JSON string if in edit mode
-      if (!this.isCreating && this.existingMediaUrls.length > 0) {
-        fd.append('existingMediaUrls', JSON.stringify(this.existingMediaUrls));
-      }
-
-      // Use the combined endpoint
-      const endpoint = this.isCreating 
-        ? `${environment.apiUrl}/visites/with-media`
-        : `${environment.apiUrl}/visites/${this.currentVisiteId}/with-media`;
-      
-      const res = await fetch(endpoint, {
+      res = await fetch(endpoint, {
         method: 'POST',
         body: fd,
       });
-      
-      const result = await res.json();
-      
-      if (result.success) {
-        this.isSubmitting = false;
-        this.isUploadingFiles = false;
-        this.showModal = false;
-        this.adminData.invalidate('visites');
-        this.refreshData();
-        this.showAlertPopup('success', 'Succès', 'Visite enregistrée avec succès');
-      } else {
-        throw new Error(result.message || 'Erreur lors de la sauvegarde');
-      }
-    } catch (err: any) {
-      this.isSubmitting = false;
-      this.isUploadingFiles = false;
-      this.mediaError = err.message || 'Erreur réseau.';
-      this.cdr.markForCheck();
+    } catch {
+      throw new Error('Impossible de joindre le serveur (connexion internet ?)');
     }
+
+    let result: any = null;
+    try {
+      result = await res.json();
+    } catch {
+      // réponse non JSON (ex. 413 renvoyé par un proxy)
+    }
+
+    if (!res.ok || !result?.success) {
+      if (result?.message) throw new Error(result.message);
+      if (res.status === 413) throw new Error('Fichier trop volumineux');
+      throw new Error(`Erreur lors de la sauvegarde (code ${res.status})`);
+    }
+    return result;
   }
 
   deleteVisite(id: string) {

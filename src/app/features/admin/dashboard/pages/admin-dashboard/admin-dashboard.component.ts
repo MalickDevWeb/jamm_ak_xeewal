@@ -1,9 +1,28 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, HostListener, OnInit } from '@angular/core';
+import { CommonModule, registerLocaleData } from '@angular/common';
+import localeFr from '@angular/common/locales/fr';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AdminDataService } from '../../../../../core/services/admin-data.service';
 
+interface StatCard {
+  key: 'adherents' | 'idees' | 'activites' | 'messages' | 'sondages';
+  label: string;
+  icon: string;
+  link: string;
+  total: number;
+  thisMonth: number;
+}
+
+interface ChartPoint { x: number; y: number; value: number; label: string; }
+
+// Dates et nombres en français (« mardi 2 décembre 2026 », « 1 248 »)
+registerLocaleData(localeFr, 'fr');
+
+const MONTHS_FR = ['Janv', 'Févr', 'Mars', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc'];
+const QUARTIER_COLORS = ['#008d36', '#10b981', '#6ee7b7', '#d1fae5'];
+
+/** Toutes les valeurs affichées sont calculées à partir des vraies données (aucune valeur inventée). */
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
@@ -12,95 +31,196 @@ import { AdminDataService } from '../../../../../core/services/admin-data.servic
   styleUrl: './admin-dashboard.component.css'
 })
 export class AdminDashboardComponent implements OnInit {
-  totalAdherents = 0;
-  percentAdherents = 0;
-  totalIdees = 0;
-  percentIdees = 0;
-  totalActivites = 0;
-  percentActivites = 0;
-  totalMessages = 0;
-  percentMessages = 0;
-  totalSondages = 0;
-  percentSondages = 0;
+  readonly today = new Date();
+  readonly objectiveYear = new Date().getFullYear();
+  readonly objectiveTarget = 2000;
 
+  stats: StatCard[] = [
+    { key: 'adherents', label: 'Adhérents', icon: 'fa-solid fa-users', link: '/admin/adherents', total: 0, thisMonth: 0 },
+    { key: 'idees', label: 'Idées', icon: 'fa-regular fa-lightbulb', link: '/admin/idees', total: 0, thisMonth: 0 },
+    { key: 'activites', label: 'Activités', icon: 'fa-regular fa-calendar', link: '/admin/activites', total: 0, thisMonth: 0 },
+    { key: 'messages', label: 'Messages', icon: 'fa-regular fa-comment', link: '/admin/messages', total: 0, thisMonth: 0 },
+    { key: 'sondages', label: 'Sondages', icon: 'fa-solid fa-chart-pie', link: '/admin/sondages', total: 0, thisMonth: 0 },
+  ];
+  loaded: Record<string, boolean> = {};
+
+  adherents: any[] = [];
   recentActivities: any[] = [];
   recentAdherents: any[] = [];
-  
-  quartierStats = [
-    { name: 'Nguinth', percent: 35, count: 436, color: 'bg-[#008d36]' },
-    { name: 'Bambilor', percent: 25, count: 312, color: 'bg-[#10b981]' },
-    { name: 'Yaraté', percent: 20, count: 250, color: 'bg-[#6ee7b7]' },
-    { name: 'Autres', percent: 20, count: 250, color: 'bg-[#d1fae5]' },
-  ];
+
+  chartMonths = 6;
+  chartPoints: ChartPoint[] = [];
+  chartYTicks: { y: number; label: string }[] = [];
+  chartLine = '';
+  chartArea = '';
+  /** Dimensions du graphique : sur téléphone on réduit la largeur logique pour garder un texte lisible. */
+  chart = { width: 600, height: 220, left: 44, right: 16, top: 14, bottom: 30, font: 12 };
+  private brokenImages = new Set<any>();
+
+  quartierStats: { name: string; count: number; percent: number; color: string }[] = [];
+  quartierGradient = 'conic-gradient(#e5e7eb 0% 100%)';
 
   constructor(private adminData: AdminDataService) {}
 
-  ngOnInit() {
-    this.adminData.getAdherents().subscribe({
-      next: (res: any) => {
-        if (res.data) {
-          this.totalAdherents = res.data.length;
-          this.percentAdherents = this.calculatePercentage(res.data, 'createdAt');
-          // Sort by newest
-          this.recentAdherents = [...res.data].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
-        }
-      }
-    });
-
-    this.adminData.getIdees().subscribe({
-      next: (res: any) => {
-        if (res.data) {
-          this.totalIdees = res.data.length;
-          this.percentIdees = this.calculatePercentage(res.data, 'createdAt');
-        }
-      }
-    });
-
-    this.adminData.getActivites().subscribe({
-      next: (res: any) => {
-        if (res.data) {
-          this.totalActivites = res.data.length;
-          this.percentActivites = this.calculatePercentage(res.data, 'createdAt' || 'date');
-          this.recentActivities = [...res.data].sort((a, b) => new Date(b.createdAt || b.date).getTime() - new Date(a.createdAt || a.date).getTime()).slice(0, 3);
-        }
-      }
-    });
-    
-    this.adminData.getMessages().subscribe({
-      next: (res: any) => {
-        if (res.data) {
-          this.totalMessages = res.data.length;
-          this.percentMessages = this.calculatePercentage(res.data, 'createdAt');
-        }
-      }
-    });
-    
-    this.adminData.getSondages().subscribe({
-      next: (res: any) => {
-        if (res.data) {
-          this.totalSondages = res.data.length;
-          this.percentSondages = this.calculatePercentage(res.data, 'createdAt');
-        }
-      }
-    });
+  get totalAdherents(): number { return this.stats[0].total; }
+  get objectivePercent(): number {
+    return Math.min(100, Math.round((this.totalAdherents / this.objectiveTarget) * 100));
   }
 
-  private calculatePercentage(items: any[], dateField = 'createdAt'): number {
-    if (!items || items.length === 0) return 0;
-    const now = new Date();
-    const startOfCurrentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const startOfPreviousMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    
-    let currentMonth = 0;
-    let previousMonth = 0;
+  @HostListener('window:resize')
+  onResize() {
+    const narrow = typeof window !== 'undefined' && window.innerWidth < 768;
+    const next = narrow
+      ? { width: 340, height: 200, left: 34, right: 12, top: 12, bottom: 28, font: 12 }
+      : { width: 600, height: 220, left: 44, right: 16, top: 14, bottom: 30, font: 12 };
+    if (next.width !== this.chart.width) { this.chart = next; this.buildChart(); }
+  }
 
-    items.forEach(item => {
-      const d = new Date(item[dateField]);
-      if (d >= startOfCurrentMonth) currentMonth++;
-      else if (d >= startOfPreviousMonth && d < startOfCurrentMonth) previousMonth++;
+  onImageError(activity: any) { this.brokenImages.add(activity); }
+
+  ngOnInit() {
+    this.onResize();
+    this.adminData.getAdherents().subscribe({
+      next: (res: any) => {
+        const list: any[] = res?.data || [];
+        this.adherents = list;
+        this.setStat('adherents', list, 'createdAt');
+        this.recentAdherents = [...list].sort((a, b) => this.time(b.createdAt) - this.time(a.createdAt)).slice(0, 3);
+        this.buildChart();
+        this.buildQuartiers();
+      },
+      error: () => this.loaded['adherents'] = true,
     });
+    this.adminData.getIdees().subscribe({ next: (res: any) => this.setStat('idees', res?.data || [], 'createdAt'), error: () => this.loaded['idees'] = true });
+    this.adminData.getActivites().subscribe({
+      next: (res: any) => {
+        const list: any[] = res?.data || [];
+        this.setStat('activites', list, 'createdAt');
+        this.recentActivities = [...list]
+          .sort((a, b) => this.time(b.date || b.createdAt) - this.time(a.date || a.createdAt))
+          .slice(0, 3);
+      },
+      error: () => this.loaded['activites'] = true,
+    });
+    this.adminData.getMessages().subscribe({ next: (res: any) => this.setStat('messages', res?.data || [], 'createdAt'), error: () => this.loaded['messages'] = true });
+    this.adminData.getSondages().subscribe({ next: (res: any) => this.setStat('sondages', res?.data || [], 'createdAt'), error: () => this.loaded['sondages'] = true });
+  }
 
-    if (previousMonth === 0) return currentMonth > 0 ? currentMonth : 0;
-    return Math.round(((currentMonth - previousMonth) / previousMonth) * 100);
+  onChartPeriodChange() { this.buildChart(); }
+
+  /** Première image exploitable d'une activité (les vidéos n'ont pas de vignette). */
+  activityImage(a: any): string | null {
+    if (!a?.mediaUrl || a?.typeMedia === 'VIDEOS' || this.brokenImages.has(a)) return null;
+    let first = String(a.mediaUrl).split(',')[0].trim();
+    if (!first || /\.(mp4|webm|mov|avi)(\?|$)/i.test(first) || first.includes('/video/upload')) return null;
+    // Chemin relatif (ex. « assets/… ») : le rendre absolu pour qu'il ne dépende pas de l'URL de la page
+    if (!/^(https?:|data:|\/)/i.test(first)) first = '/' + first;
+    return first;
+  }
+
+  categoryClass(cat: string): string {
+    const palette = ['bg-[#e6f3eb] text-[#008d36]', 'bg-orange-100 text-orange-600', 'bg-red-100 text-red-600', 'bg-blue-100 text-blue-700', 'bg-violet-100 text-violet-700'];
+    const key = String(cat || '').toUpperCase();
+    let h = 0;
+    for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return palette[h % palette.length];
+  }
+
+  statutClass(statut: string): string {
+    const map: Record<string, string> = {
+      ACTIF: 'bg-[#e6f3eb] text-[#008d36]', NOUVEAU: 'bg-orange-100 text-orange-600',
+      'EN ATTENTE': 'bg-blue-50 text-blue-700', SUSPENDU: 'bg-amber-100 text-amber-700',
+    };
+    return map[statut] || 'bg-gray-100 text-gray-600';
+  }
+
+  private setStat(key: StatCard['key'], list: any[], dateField: string) {
+    const card = this.stats.find((s) => s.key === key)!;
+    const start = new Date(this.today.getFullYear(), this.today.getMonth(), 1).getTime();
+    card.total = list.length;
+    card.thisMonth = list.filter((i) => this.time(i?.[dateField] || i?.date) >= start).length;
+    this.loaded[key] = true;
+  }
+
+  private time(d: any): number {
+    const t = d ? new Date(d).getTime() : NaN;
+    return isNaN(t) ? 0 : t;
+  }
+
+  /** Nombre cumulé d'adhérents à la fin de chacun des N derniers mois. */
+  private buildChart() {
+    const { width, height, left, right, top, bottom } = this.chart;
+    const months: { label: string; end: number }[] = [];
+    for (let i = this.chartMonths - 1; i >= 0; i--) {
+      const m = new Date(this.today.getFullYear(), this.today.getMonth() - i, 1);
+      const end = new Date(m.getFullYear(), m.getMonth() + 1, 1).getTime();
+      months.push({ label: MONTHS_FR[m.getMonth()], end });
+    }
+    const times = this.adherents.map((a) => this.time(a.createdAt));
+    const values = months.map((m) => times.filter((t) => t && t < m.end).length);
+
+    const maxValue = Math.max(...values, 1);
+    const step = this.niceStep(maxValue / 4);
+    const yMax = Math.max(step * 4, step);
+    const plotW = width - left - right;
+    const plotH = height - top - bottom;
+    const stepX = months.length > 1 ? plotW / (months.length - 1) : 0;
+
+    this.chartPoints = values.map((v, i) => ({
+      x: left + i * stepX,
+      y: top + plotH - (v / yMax) * plotH,
+      value: v,
+      label: months[i].label,
+    }));
+    this.chartYTicks = Array.from({ length: 5 }, (_, i) => {
+      const v = (yMax / 4) * i;
+      return { y: top + plotH - (v / yMax) * plotH, label: this.formatNumber(v) };
+    });
+    this.chartLine = this.chartPoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+    const base = (top + plotH).toFixed(1);
+    this.chartArea = this.chartPoints.length
+      ? `${this.chartLine} ${this.chartPoints[this.chartPoints.length - 1].x.toFixed(1)},${base} ${this.chartPoints[0].x.toFixed(1)},${base}`
+      : '';
+  }
+
+  private niceStep(raw: number): number {
+    if (raw <= 1) return 1;
+    const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+    const n = raw / pow;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * pow;
+  }
+
+  private formatNumber(v: number): string {
+    if (v >= 1000) return `${+(v / 1000).toFixed(1)}k`;
+    return String(Math.round(v));
+  }
+
+  /** Répartition réelle : 3 premiers quartiers + « Autres ». */
+  private buildQuartiers() {
+    const counts = new Map<string, number>();
+    for (const a of this.adherents) {
+      const q = (a?.quartier || '').trim() || 'Non renseigné';
+      counts.set(q, (counts.get(q) || 0) + 1);
+    }
+    const total = this.adherents.length;
+    const sorted = Array.from(counts.entries()).sort((x, y) => y[1] - x[1]);
+    const top = sorted.slice(0, 3);
+    const others = sorted.slice(3).reduce((sum, [, c]) => sum + c, 0);
+    const rows = top.map(([name, count]) => ({ name, count }));
+    if (others > 0) rows.push({ name: 'Autres', count: others });
+
+    this.quartierStats = rows.map((r, i) => ({
+      ...r,
+      percent: total ? Math.round((r.count / total) * 100) : 0,
+      color: QUARTIER_COLORS[i] || '#e5e7eb',
+    }));
+
+    let acc = 0;
+    const stops = this.quartierStats.map((q) => {
+      const from = acc;
+      acc += total ? (q.count / total) * 100 : 0;
+      return `${q.color} ${from.toFixed(2)}% ${acc.toFixed(2)}%`;
+    });
+    this.quartierGradient = stops.length ? `conic-gradient(${stops.join(', ')})` : 'conic-gradient(#e5e7eb 0% 100%)';
   }
 }
