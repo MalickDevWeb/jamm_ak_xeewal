@@ -52,36 +52,59 @@
             </div>
         </div>
 
-        <!-- AGENDA VIEW -->
-        <div *ngIf="activeTab() === 'AGENDA'">
+        <!-- AGENDA VIEW : tous les événements, classés par le statut choisi dans l'admin -->
+        <div *ngIf="activeTab() === 'AGENDA'" class="max-w-4xl mx-auto">
+            <!-- Filtres par statut -->
+            <div *ngIf="allEvenements().length > 0" class="chip-scroller mb-6 justify-start sm:justify-center">
+                <button (click)="setStatusFilter('ALL')"
+                        class="h-10 px-4 rounded-full text-sm font-bold flex items-center gap-2 whitespace-nowrap border transition-all"
+                        [ngClass]="statusFilter() === 'ALL' ? 'bg-[#022c16] border-[#022c16] text-white shadow-sm' : 'bg-white border-gray-200 text-gray-700'">
+                    Tous <span class="text-xs opacity-70">{{ statusCounts()['ALL'] }}</span>
+                </button>
+                <ng-container *ngFor="let st of statusOrder">
+                    <button *ngIf="statusCounts()[st] > 0" (click)="setStatusFilter(st)"
+                            class="h-10 px-4 rounded-full text-sm font-bold flex items-center gap-2 whitespace-nowrap border transition-all"
+                            [ngClass]="statusFilter() === st ? 'bg-[#022c16] border-[#022c16] text-white shadow-sm' : 'bg-white border-gray-200 text-gray-700'">
+                        <i [class]="statusMeta[st].icon + ' text-xs'"></i> {{ statusMeta[st].plural }}
+                        <span class="text-xs opacity-70">{{ statusCounts()[st] }}</span>
+                    </button>
+                </ng-container>
+            </div>
+
             <div *ngIf="!isLoading() && evenements().length === 0" class="text-center py-24">
                 <div class="w-20 h-20 bg-gray-200 rounded-full flex items-center justify-center mx-auto mb-6">
                     <i class="fa-solid fa-calendar-xmark text-3xl text-gray-400"></i>
                 </div>
-                <h3 class="text-xl font-bold text-gray-600 mb-2">Aucun événement à venir</h3>
-                <p class="text-gray-400 text-sm">Le calendrier est actuellement vide.</p>
+                <h3 class="text-xl font-bold text-gray-600 mb-2">Aucun événement{{ statusFilter() === 'ALL' ? '' : ' « ' + meta(statusFilter()).label.toLowerCase() + ' »' }}</h3>
+                <p class="text-gray-400 text-sm">{{ statusFilter() === 'ALL' ? 'Le calendrier est actuellement vide.' : 'Essayez un autre filtre.' }}</p>
             </div>
 
-            <div *ngIf="evenements().length > 0" class="max-w-4xl mx-auto flex flex-col gap-5">
-                <div *ngFor="let e of evenements()" class="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col sm:flex-row items-start sm:items-center gap-6 relative overflow-hidden group">
-                    <div class="absolute left-0 top-0 bottom-0 w-2 bg-[#ffb000]"></div>
-                    <div class="bg-gray-50 border border-gray-100 p-4 rounded-2xl text-center min-w-[90px] ml-2">
-                        <div class="text-xs font-bold uppercase tracking-wider mb-1 text-gray-500">{{ e.date | date:'MMM' }}</div>
-                        <div class="text-3xl font-black leading-none text-[#022c16]">{{ e.date | date:'dd' }}</div>
+            <div *ngIf="evenements().length > 0" class="flex flex-col gap-4 sm:gap-5">
+                <div *ngFor="let e of evenements()"
+                     class="bg-white border border-gray-200 rounded-3xl p-5 sm:p-6 shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6 relative overflow-hidden group"
+                     [class.opacity-75]="e.statut === 'TERMINE'">
+                    <div class="absolute left-0 top-0 bottom-0 w-2" [ngClass]="meta(e.statut).bar"></div>
+                    <div class="bg-gray-50 border border-gray-100 p-3 sm:p-4 rounded-2xl text-center min-w-[80px] sm:min-w-[90px] ml-2">
+                        <div class="text-xs font-bold uppercase tracking-wider mb-1 text-gray-500">{{ e.date | date:'MMM':'':'fr' }}</div>
+                        <div class="text-3xl font-black leading-none" [ngClass]="e.statut === 'ANNULE' ? 'text-gray-400' : 'text-[#022c16]'">{{ e.date | date:'dd' }}</div>
+                        <div class="text-[11px] font-semibold text-gray-400 mt-1">{{ e.date | date:'y' }}</div>
                     </div>
-                    <div class="flex-1">
-                        <div class="flex items-center gap-2 mb-2">
-                            <span class="bg-[#e6f3eb] text-[#022c16] text-[10px] font-black px-2 py-1 rounded-full uppercase tracking-wider border border-[#022c16]/20">À venir</span>
+                    <div class="flex-1 min-w-0 ml-2 sm:ml-0">
+                        <div class="flex flex-wrap items-center gap-2 mb-2">
+                            <span class="text-[10px] font-black px-2 py-1 rounded-full uppercase tracking-wider border inline-flex items-center gap-1" [ngClass]="meta(e.statut).badge">
+                                <i [class]="meta(e.statut).icon + ' text-[9px]'"></i>{{ meta(e.statut).label }}
+                            </span>
+                            <span *ngIf="e.categorie" class="text-[10px] font-bold px-2 py-1 rounded-full bg-purple-50 text-purple-700 uppercase tracking-wider">{{ e.categorie }}</span>
                         </div>
-                        <h4 class="font-black text-2xl text-gray-900 mb-2">{{ e.titre }}</h4>
-                        <div class="flex flex-wrap items-center gap-4 text-sm text-gray-600 font-medium">
+                        <h4 class="font-black text-xl sm:text-2xl text-gray-900 mb-2 break-words" [class.line-through]="e.statut === 'ANNULE'" [class.text-gray-500]="e.statut === 'ANNULE'">{{ e.titre }}</h4>
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600 font-medium">
                             <span class="flex items-center gap-2" *ngIf="e.heureDebut"><i class="fa-solid fa-clock text-[#ffb000]"></i> {{ e.heureDebut }} <ng-container *ngIf="e.heureFin">- {{ e.heureFin }}</ng-container></span>
                             <span class="flex items-center gap-2" *ngIf="e.lieu"><i class="fa-solid fa-location-dot text-[#ffb000]"></i> {{ e.lieu }}</span>
                         </div>
                         <p *ngIf="e.description" class="text-gray-500 mt-3 text-sm line-clamp-2">{{ e.description }}</p>
                     </div>
-                    <div class="mt-4 sm:mt-0 flex-shrink-0">
-                        <button (click)="addToCalendar(e)" class="bg-white border border-gray-200 text-[#022c16] hover:bg-[#022c16] hover:text-white hover:border-[#022c16] px-5 py-2.5 rounded-full font-bold text-sm shadow-sm transition-colors flex items-center gap-2">
+                    <div *ngIf="canAddToCalendar(e)" class="w-full sm:w-auto mt-1 sm:mt-0 flex-shrink-0">
+                        <button (click)="addToCalendar(e)" class="w-full sm:w-auto justify-center bg-white border border-gray-200 text-[#022c16] hover:bg-[#022c16] hover:text-white hover:border-[#022c16] px-5 py-2.5 rounded-full font-bold text-sm shadow-sm transition-colors flex items-center gap-2">
                             <i class="fa-regular fa-calendar-check"></i> Ajouter
                         </button>
                     </div>
