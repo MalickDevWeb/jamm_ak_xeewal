@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
 import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
+import { RbacService } from '../../../../core/services/rbac.service';
 
 @Component({
   selector: 'app-provider-manager',
@@ -53,7 +54,8 @@ import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit'
             <p><i class="fa-solid fa-power-off"></i>{{ sheet.enabled ? 'Activé' : 'Désactivé' }}</p>
             <p><i class="fa-solid fa-server"></i>Mode : {{ sheet.mode }}</p>
           </div>
-          <div *ngIf="sheet.id !== 'MANUAL'" class="space-y-3 mb-4">
+          <p *ngIf="!canEdit" class="text-[12px] text-gray-500 bg-gray-50 rounded-xl p-3 mb-4"><i class="fa-solid fa-lock mr-1"></i> Consultation seule : votre profil ne permet pas de modifier les moyens de paiement.</p>
+          <div *ngIf="sheet.id !== 'MANUAL' && canEdit" class="space-y-3 mb-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Clé API / Token (Masqué)</label>
               <input type="password" [(ngModel)]="sheet.credentials" placeholder="Entrez la nouvelle clé pour modifier..."
@@ -65,7 +67,7 @@ import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit'
                      class="w-full rounded-lg border-gray-300 focus:border-[#022c16] focus:ring-[#022c16] text-sm">
             </div>
           </div>
-          <div class="m-actions">
+          <div *ngIf="canEdit" class="m-actions">
             <button *ngIf="sheet.id !== 'MANUAL'" (click)="saveConfig(sheet)" class="m-btn-primary"><i class="fa-solid fa-floppy-disk"></i> Enregistrer Config</button>
             <button (click)="toggleProvider(sheet)" [ngClass]="sheet.enabled ? 'm-btn-danger' : 'm-btn-soft'">
               <i class="fa-solid" [ngClass]="sheet.enabled ? 'fa-toggle-off' : 'fa-toggle-on'"></i> {{ sheet.enabled ? 'Désactiver' : 'Activer' }}
@@ -106,13 +108,14 @@ import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit'
               </div>
             </div>
             
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" class="sr-only peer" [checked]="provider.enabled" (change)="toggleProvider(provider)">
+            <label class="relative inline-flex items-center" [class.cursor-pointer]="canEdit" [class.opacity-60]="!canEdit" [title]="canEdit ? '' : 'Consultation seule'">
+              <input type="checkbox" class="sr-only peer" [checked]="provider.enabled" [disabled]="!canEdit" (change)="toggleProvider(provider)">
               <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#022c16]"></div>
             </label>
           </div>
           
-          <div class="p-6 space-y-4" *ngIf="provider.id !== 'MANUAL'">
+          <p *ngIf="!canEdit && provider.id !== 'MANUAL'" class="px-6 py-4 text-[13px] text-gray-500"><i class="fa-solid fa-lock mr-1"></i> Consultation seule : votre profil ne permet pas de modifier les clés de ce moyen de paiement.</p>
+          <div class="p-6 space-y-4" *ngIf="provider.id !== 'MANUAL' && canEdit">
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Clé API / Token (Masqué)</label>
               <input type="password" [(ngModel)]="provider.credentials" placeholder="Entrez la nouvelle clé pour modifier..." 
@@ -143,7 +146,10 @@ export class ProviderManagerComponent implements OnInit {
     { id: 'ORANGE_MONEY', name: 'Orange Money', enabled: false, mode: 'SANDBOX' }
   ];
 
-  constructor(private http: HttpClient) {}
+  /** Modifier les moyens de paiement exige « finance.providers.write » (vérifié aussi par le serveur). */
+  get canEdit(): boolean { return this.rbac.hasPermission('finance.providers.write'); }
+
+  constructor(private http: HttpClient, private rbac: RbacService) {}
 
   ngOnInit() {
     this.loadConfigs();

@@ -5,6 +5,7 @@ import { GroupService, GroupItem, AdherentItem } from '../../../../core/services
 import { AdminDataService } from '../../../../core/services/admin-data.service';
 import { AlertPopupComponent, AlertType } from '../../../../shared/components/alert-popup/alert-popup.component';
 import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
+import { RbacService } from '../../../../core/services/rbac.service';
 
 @Component({
   selector: 'app-admin-groups',
@@ -67,7 +68,7 @@ import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit'
             <p *ngIf="sheet.createdAt"><i class="fa-regular fa-calendar"></i>Créé le {{ sheet.createdAt | date:'dd/MM/yyyy' }}</p>
           </div>
           <div class="m-actions">
-            <button (click)="sheetAction('members')" class="m-btn-primary"><i class="fa-solid fa-user-plus"></i> Gérer les membres</button>
+            <button *ngIf="canAssign" (click)="sheetAction('members')" class="m-btn-primary"><i class="fa-solid fa-user-plus"></i> Gérer les membres</button>
             <button (click)="sheetAction('status')" [ngClass]="sheet.status !== 'INACTIF' ? 'm-btn-amber' : 'm-btn-soft'">
               <i class="fa-solid" [ngClass]="sheet.status !== 'INACTIF' ? 'fa-ban' : 'fa-check-circle'"></i> {{ sheet.status !== 'INACTIF' ? 'Désactiver' : 'Activer' }}
             </button>
@@ -136,7 +137,7 @@ import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit'
           </div>
           
           <div class="pt-4 border-t border-gray-100 flex justify-between">
-            <button
+            <button *ngIf="canAssign"
               (click)="openAssignModal(g)"
               class="px-4 py-2 text-xs font-bold text-[#022c16] bg-[#e6f3eb] hover:bg-[#008d36] hover:text-white rounded-xl transition-all flex items-center gap-1.5">
               <i class="fa-solid fa-user-plus"></i>
@@ -290,12 +291,16 @@ export class AdminGroupsComponent implements OnInit {
   constructor(
     private groupService: GroupService,
     private adminData: AdminDataService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private rbac: RbacService
   ) {}
+
+  /** Affecter des membres exige de voir les adhérents et le droit d'affectation (vérifiés aussi par le serveur). */
+  get canAssign(): boolean { return this.rbac.hasPermission('members.read') && this.rbac.hasPermission('groups.assign'); }
 
   ngOnInit() {
     this.loadGroups();
-    this.loadAdherents();
+    if (this.canAssign) this.loadAdherents();
   }
 
   loadGroups() {

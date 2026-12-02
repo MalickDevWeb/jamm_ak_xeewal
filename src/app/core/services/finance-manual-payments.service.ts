@@ -32,7 +32,7 @@ export class FinanceManualPaymentsService {
   constructor(private http: HttpClient) {}
 
   getPendingPayments(): Observable<{ success: boolean; data: ManualPayment[] }> {
-    return this.http.get<{ success: boolean; data: ManualPayment[] }>(`${this.apiUrl}/pending`);
+    return this.http.get<{ success: boolean; data: ManualPayment[] }>(this.apiUrl); // GET /manual-payments = paiements en attente
   }
 
   confirmPayment(id: string, notes?: string): Observable<any> {
