@@ -19,22 +19,34 @@ export interface ValidationResult {
 const SN_OPERATOR_PREFIXES = ['77', '78', '76', '70', '75'];
 
 /**
- * Nettoie un numéro de téléphone en supprimant espaces, tirets et parenthèses.
- * Retourne uniquement les chiffres (sans l'indicatif +221).
+ * Nettoie un numéro de téléphone : ne garde que les chiffres
+ * (retire espaces, tirets, points, parenthèses, « + », lettres…).
  */
 export function cleanPhoneNumber(phone: string | null | undefined): string {
   if (!phone) return '';
-  return String(phone).replace(/[\s\-().]/g, '');
+  return String(phone).replace(/\D/g, '');
 }
 
 /**
- * Valide un numéro de téléphone sénégalais.
- *
- * Formats acceptés :
- *  - 9 chiffres : 771234567
- *  - +221 suivi de 9 chiffres : +221771234567
- *  - 00221 suivi de 9 chiffres : 00221771234567
- *
+ * Ramène un numéro saisi n'importe comment aux 9 chiffres locaux sénégalais.
+ * Tolère : +221 77 123 45 67 · 00221771234567 · 221-77-123-45-67 · 77.123.45.67 ·
+ * indicatif tapé deux fois (le champ affiche déjà +221) · 0 devant (0771234567).
+ */
+export function toLocalSenegalPhone(phone: string | null | undefined): string {
+  let digits = cleanPhoneNumber(phone);
+  // Indicatif international, éventuellement répété (« +221 » déjà affiché devant le champ)
+  for (let i = 0; i < 3 && digits.length > 9; i++) {
+    if (digits.startsWith('00221')) digits = digits.substring(5);
+    else if (digits.startsWith('221')) digits = digits.substring(3);
+    else break;
+  }
+  // 0 national ajouté devant
+  if (digits.length === 10 && digits.startsWith('0')) digits = digits.substring(1);
+  return digits;
+}
+
+/**
+ * Valide un numéro de téléphone sénégalais (voir toLocalSenegalPhone pour les formats tolérés).
  * Vérifie que le numéro commence par un préfixe d'opérateur sénégalais valide.
  */
 export function validateSenegalPhone(phone: string | null | undefined): ValidationResult {
@@ -42,15 +54,7 @@ export function validateSenegalPhone(phone: string | null | undefined): Validati
     return { valid: false, message: 'Le numéro de téléphone est obligatoire.' };
   }
 
-  const cleaned = cleanPhoneNumber(phone);
-
-  // Retirer les indicatifs internationaux pour ne garder que les chiffres locaux
-  let local = cleaned;
-  if (local.startsWith('00221') && local.length === 14) {
-    local = local.substring(5);
-  } else if (local.startsWith('221') && local.length === 12) {
-    local = local.substring(3);
-  }
+  const local = toLocalSenegalPhone(phone);
 
   if (!/^\d{9}$/.test(local)) {
     return { valid: false, message: 'Le numéro doit contenir 9 chiffres (ex : 77 123 45 67).' };
@@ -73,13 +77,8 @@ export function validateSenegalPhone(phone: string | null | undefined): Validati
  */
 export function normalizeSenegalPhone(phone: string | null | undefined): string | null {
   if (!phone) return null;
-  const v = validateSenegalPhone(phone);
-  if (!v.valid) return null;
-  const cleaned = cleanPhoneNumber(phone);
-  let local = cleaned;
-  if (local.startsWith('00221') && local.length === 14) local = local.substring(5);
-  else if (local.startsWith('221') && local.length === 12) local = local.substring(3);
-  return '+221' + local;
+  if (!validateSenegalPhone(phone).valid) return null;
+  return '+221' + toLocalSenegalPhone(phone);
 }
 
 /**
