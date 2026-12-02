@@ -5,11 +5,12 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
 import { AdminDataService } from '../../../../core/services/admin-data.service';
+import { AdminProvidersConfigComponent } from '../../settings/pages/admin-providers-config.component';
 
 @Component({
   selector: 'app-maintenance-sat',
   standalone: true,
-  imports: [CommonModule, FormsModule, AlertPopupComponent],
+  imports: [CommonModule, FormsModule, AlertPopupComponent, AdminProvidersConfigComponent],
   template: `
   <ng-container *ngIf="!loggedIn">
     <div class="min-h-screen flex items-center justify-center p-4 bg-gray-50 relative overflow-hidden font-sans">
@@ -161,6 +162,18 @@ import { AdminDataService } from '../../../../core/services/admin-data.service';
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Fournisseurs d'envoi : Email / SMS / WhatsApp (réservé au super admin technique) -->
+        <div class="bg-white/5 border border-white/10 rounded-2xl shadow-sm p-4 sm:p-6 relative overflow-hidden border-l-[6px] border-l-emerald-500">
+          <h3 class="text-base font-bold text-white mb-1 flex items-center gap-2">
+            <div class="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center text-xs"><i class="fa-solid fa-paper-plane"></i></div>
+            Fournisseurs d'envoi (Email · SMS · WhatsApp)
+          </h3>
+          <p class="text-[11px] font-medium text-gray-400 mb-4 ml-9">Visible uniquement dans cette console : l'administration du client n'y a pas accès.</p>
+          <div class="bg-gray-50 rounded-2xl p-3 sm:p-5">
+            <app-admin-providers-config [authToken]="token"></app-admin-providers-config>
           </div>
         </div>
 

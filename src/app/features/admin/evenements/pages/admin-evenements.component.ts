@@ -402,6 +402,15 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Message d'erreur lisible renvoyé par le serveur (validation, droits…). */
+  private serverError(err: any): string {
+    const e = err?.error;
+    if (err?.status === 403) return "Vous n'avez pas le droit d'effectuer cette action.";
+    if (err?.status === 0) return 'Serveur injoignable : vérifiez votre connexion.';
+    if (err?.status === 504) return 'Le serveur met trop de temps à répondre. Réessayez dans un instant.';
+    return (e?.error || e?.message || 'Erreur inconnue').toString();
+  }
+
   submitForm() {
     if (!this.formData.titre || !this.formData.date) {
       this.showAlertMethod('warning', 'Attention', 'Veuillez remplir les champs obligatoires (titre et date)');
@@ -448,7 +457,7 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
             this.sendPushNotification(res?.data || data, false);
           }
         },
-        error: () => { this.isSubmitting = false; this.showAlertMethod('error', 'Erreur', 'Impossible de modifier.'); }
+        error: (err: any) => { this.isSubmitting = false; this.showAlertMethod('error', 'Impossible de modifier l\'événement', this.serverError(err)); }
       });
     } else {
       this.adminData.createEntity('evenements', data).subscribe({
@@ -461,7 +470,7 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
             this.sendPushNotification(res?.data || data, true);
           }
         },
-        error: () => { this.isSubmitting = false; this.showAlertMethod('error', 'Erreur', 'Impossible de créer.'); }
+        error: (err: any) => { this.isSubmitting = false; this.showAlertMethod('error', 'Impossible de créer l\'événement', this.serverError(err)); }
       });
     }
   }
