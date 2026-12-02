@@ -101,9 +101,10 @@ import { CategoryPickerComponent } from '../../../../shared/components/category-
               <button *ngIf="rbac.hasPermission('events.update')" (click)="toggleStatus(e)"
                 [ngClass]="e.statut !== 'ANNULE' ? 'bg-[#e6f3eb] text-[#008d36] hover:bg-[#d1e8d9]' : 'bg-red-100 text-red-700 hover:bg-red-200'"
                 class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer border-none"
-                title="Changer le statut">
+                [title]="e.statut === 'ANNULE' ? 'Rétablir : le statut suivra de nouveau la date' : 'Marquer comme annulé'">
                 <i class="fa-solid mr-1.5" [ngClass]="e.statut !== 'ANNULE' ? 'fa-check-circle' : 'fa-ban'"></i>
-                {{ e.statut }}
+                {{ statutLabel(e.statut) }}
+                <i *ngIf="e.statutAuto" class="fa-solid fa-wand-magic-sparkles ml-1.5 text-[9px] opacity-60" title="Calculé à partir de la date"></i>
               </button>
               <div class="flex gap-1.5">
                 <button (click)="viewEvenement(e)" class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 hover:bg-[#022c16] hover:text-white flex items-center justify-center transition-all shadow-sm" title="Voir les détails">
@@ -189,14 +190,19 @@ import { CategoryPickerComponent } from '../../../../shared/components/category-
                 <input type="text" [(ngModel)]="formData.lieu" placeholder="Ex: Maison de quartier..." class="w-full px-3.5 py-2.5 bg-gray-50/60 border border-gray-200 rounded-xl text-sm text-gray-900 font-medium focus:bg-white focus:border-[#022c16] focus:ring-2 focus:ring-[#022c16]/15 transition-all outline-none">
               </div>
               <div>
-                <label class="block text-[13px] font-bold text-gray-700 mb-1.5">Statut</label>
-                <select [(ngModel)]="formData.statut" class="w-full px-3.5 py-2.5 bg-gray-50/60 border border-gray-200 rounded-xl text-sm text-gray-900 font-medium focus:bg-white focus:border-[#022c16] focus:ring-2 focus:ring-[#022c16]/15 transition-all outline-none cursor-pointer">
-                  <option value="BROUILLON">Brouillon (préparation)</option>
-                  <option value="A_VENIR">À venir</option>
-                  <option value="EN_COURS">En cours</option>
-                  <option value="TERMINE">Terminé</option>
+                <label for="evenement-statut" class="block text-[13px] font-bold text-gray-700 mb-1.5">Statut</label>
+                <!-- À venir / En cours / Terminé se calculent tout seuls à partir de la date et des heures -->
+                <select id="evenement-statut" [(ngModel)]="formData.statut" class="w-full px-3.5 py-2.5 bg-gray-50/60 border border-gray-200 rounded-xl text-sm text-gray-900 font-medium focus:bg-white focus:border-[#022c16] focus:ring-2 focus:ring-[#022c16]/15 transition-all outline-none cursor-pointer">
+                  <option value="AUTO">Automatique (selon la date)</option>
                   <option value="ANNULE">Annulé</option>
+                  <option value="BROUILLON">Brouillon (non publié)</option>
                 </select>
+                <p *ngIf="formData.statut === 'AUTO'" class="mt-1.5 text-[12px] text-gray-500 flex items-center gap-1.5">
+                  <i class="fa-solid fa-wand-magic-sparkles text-[#008d36] text-[11px]"></i>
+                  Statut actuel :
+                  <span class="font-bold px-2 py-0.5 rounded-full text-[11px]" [ngClass]="getStatutClass(previewStatut)">{{ statutLabel(previewStatut) }}</span>
+                </p>
+                <p *ngIf="formData.statut !== 'AUTO'" class="mt-1.5 text-[12px] text-gray-500">Choix manuel : la date ne change plus ce statut.</p>
               </div>
             </div>
           </div>
@@ -241,7 +247,7 @@ import { CategoryPickerComponent } from '../../../../shared/components/category-
             <div>
               <h2 class="text-xl font-black text-gray-900 mb-2">{{ selectedEvenementForView.titre }}</h2>
               <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold" [ngClass]="getStatutClass(selectedEvenementForView.statut)">
-                {{ selectedEvenementForView.statut }}
+                {{ statutLabel(selectedEvenementForView.statut) }}
               </span>
             </div>
 
@@ -368,7 +374,7 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
     heureFin: '',
     lieu: '',
     categorie: '',
-    statut: 'A_VENIR'
+    statut: 'AUTO'
   };
 
   /** Peut créer une catégorie depuis le formulaire (droit sur les événements ou sur les paramètres). */
@@ -446,6 +452,32 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * Même règle que le serveur : avant le début → À venir, pendant → En cours, après → Terminé.
+   * Dakar est en UTC+0 : date à minuit UTC, heures « HH:MM » en UTC ; sans heures = toute la journée.
+   */
+  computeStatut(date: string | Date | null | undefined, heureDebut?: string | null, heureFin?: string | null): string {
+    if (!date) return 'A_VENIR';
+    const d = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(date + 'T00:00:00Z') : new Date(date);
+    if (isNaN(d.getTime())) return 'A_VENIR';
+    const day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    const toMs = (t?: string | null) => {
+      const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec((t || '').trim());
+      return m ? (Number(m[1]) * 60 + Number(m[2])) * 60_000 : null;
+    };
+    const so = toMs(heureDebut), eo = toMs(heureFin);
+    const start = day + (so ?? 0);
+    let end = eo !== null ? day + eo : day + 86_400_000 - 1;
+    if (eo !== null && so !== null && eo <= so) end += 86_400_000;
+    const now = Date.now();
+    return now < start ? 'A_VENIR' : now <= end ? 'EN_COURS' : 'TERMINE';
+  }
+
+  /** Statut calculé affiché sous le champ « Statut » du formulaire. */
+  get previewStatut(): string {
+    return this.computeStatut(this.formData?.date, this.formData?.heureDebut, this.formData?.heureFin);
+  }
+
   getStatutClass(s: string): string {
     const map: any = { 'BROUILLON': 'bg-amber-100 text-amber-700', 'A_VENIR': 'bg-blue-100 text-blue-700', 'EN_COURS': 'bg-green-100 text-green-700', 'TERMINE': 'bg-gray-100 text-gray-700', 'ANNULE': 'bg-red-100 text-red-700' };
     return map[s] || 'bg-gray-100 text-gray-700';
@@ -455,7 +487,7 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
     if (!this.rbac.hasPermission('events.create')) return;
     this.isEditing = false;
     this.editingId = null;
-    this.formData = { titre: '', description: '', date: new Date().toISOString().split('T')[0], heureDebut: '', heureFin: '', lieu: '', categorie: '', statut: 'A_VENIR' };
+    this.formData = { titre: '', description: '', date: new Date().toISOString().split('T')[0], heureDebut: '', heureFin: '', lieu: '', categorie: '', statut: 'AUTO' };
     this.showModal = true;
   }
 
@@ -463,7 +495,12 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
     if (!this.rbac.hasPermission('events.update')) return;
     this.isEditing = true;
     this.editingId = e.id;
-    this.formData = { ...e, date: e.date ? new Date(e.date).toISOString().split('T')[0] : '' };
+    this.formData = {
+      ...e,
+      date: e.date ? new Date(e.date).toISOString().split('T')[0] : '',
+      // Annulé / Brouillon restent des choix manuels ; sinon le statut suit la date
+      statut: ['ANNULE', 'BROUILLON'].includes(e.statut) ? e.statut : 'AUTO',
+    };
     this.showModal = true;
   }
 
@@ -522,13 +559,14 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
 
     this.formData.categorie = (this.formData.categorie || '').trim();
 
-    const allowedStatuts = ['BROUILLON', 'A_VENIR', 'EN_COURS', 'TERMINE', 'ANNULE'];
-    if (!allowedStatuts.includes(this.formData.statut)) {
-      this.formData.statut = 'A_VENIR';
-    }
+    if (!['AUTO', 'ANNULE', 'BROUILLON'].includes(this.formData.statut)) this.formData.statut = 'AUTO';
+    const visibleAfterSave = this.formData.statut === 'AUTO' && ['A_VENIR', 'EN_COURS'].includes(this.previewStatut);
 
     this.isSubmitting = true;
-    const data = { ...this.formData, date: new Date(this.formData.date).toISOString() };
+    // « Automatique » : aucun statut envoyé, le serveur le calcule à partir de la date et des heures
+    const { statut, statutAuto, ...rest } = this.formData as any;
+    const data: any = { ...rest, date: new Date(this.formData.date).toISOString() };
+    if (statut !== 'AUTO') data.statut = statut;
 
     if (this.isEditing && this.editingId) {
       this.adminData.updateEntity('evenements', this.editingId, data).subscribe({
@@ -537,7 +575,7 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
           this.closeModal();
           this.loadEvenements();
           // Push si événement visible
-          if (['A_VENIR', 'EN_COURS'].includes(this.formData.statut)) {
+          if (visibleAfterSave) {
             this.sendPushNotification(res?.data || data, false);
           }
         },
@@ -550,7 +588,7 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
           this.closeModal();
           this.loadEvenements();
           // Push si événement visible
-          if (['A_VENIR', 'EN_COURS'].includes(this.formData.statut)) {
+          if (visibleAfterSave) {
             this.sendPushNotification(res?.data || data, true);
           }
         },
@@ -605,17 +643,25 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
   }
 
   toggleStatus(e: any) {
-    const newStatus = e.statut === 'ANNULE' ? 'A_VENIR' : 'ANNULE';
-    
+    // Annuler, ou rétablir : le statut redevient celui de la date (calculé par le serveur)
+    const cancelling = e.statut !== 'ANNULE';
+    const restored = this.computeStatut(e.date, e.heureDebut, e.heureFin);
+
     // Mise à jour optimiste
     const previous = [...this.evenements];
-    this.evenements = this.evenements.map(ev => ev.id === e.id ? { ...ev, statut: newStatus } : ev);
+    this.evenements = this.evenements.map(ev => ev.id === e.id
+      ? { ...ev, statut: cancelling ? 'ANNULE' : restored, statutAuto: !cancelling } : ev);
     this.cdr.markForCheck();
-    
-    const dataToSend = { ...e, statut: newStatus };
+
+    const { statutAuto, ...rest } = e;
+    const dataToSend: any = { ...rest };
+    if (cancelling) dataToSend.statut = 'ANNULE'; else delete dataToSend.statut;
     this.adminData.updateEntity('evenements', e.id, dataToSend).subscribe({
-      next: () => {
-        // Succès silencieux
+      next: (res: any) => {
+        if (res?.data) {
+          this.evenements = this.evenements.map(ev => ev.id === e.id ? { ...ev, ...res.data } : ev);
+          this.cdr.markForCheck();
+        }
       },
       error: () => {
         this.evenements = previous;
