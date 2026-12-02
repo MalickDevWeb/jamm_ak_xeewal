@@ -8,6 +8,7 @@ import { jsPDF } from 'jspdf';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminDataService } from '../../../../core/services/admin-data.service';
+import { ActivatedRoute } from '@angular/router';
 import { BackgroundSaveService, BackgroundFile, BackgroundJob } from '../../../../core/services/background-save.service';
 import { RbacService } from '../../../../core/services/rbac.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
@@ -987,10 +988,21 @@ export class AdminadherentsComponent implements OnInit, OnDestroy {
   constructor(private adminData: AdminDataService,
     public rbac: RbacService,
     private bulkDelete: BulkDeleteService, private cdr: ChangeDetectorRef,
-    private bgSave: BackgroundSaveService) {}
+    private bgSave: BackgroundSaveService,
+    private route: ActivatedRoute) {}
 
   ngOnInit() {
     this.refreshData();
+    // Filtres passés par lien (ex. depuis l'accueil : ?quartier=Som, ?q=771234567, ?statut=ACTIF, ?date=month)
+    this.route.queryParamMap.pipe(takeUntil(this.destroy$)).subscribe((params) => {
+      const q = params.get('q'), quartier = params.get('quartier'), statut = params.get('statut'), date = params.get('date');
+      if (!q && !quartier && !statut && !date) return;
+      this.searchTerm = q || '';
+      this.filterQuartier = quartier || '';
+      this.filterStatut = statut && this.statutOptions.includes(statut) ? statut : '';
+      this.filterDate = (['month', 'lastMonth', 'older'] as const).find((d) => d === date) || '';
+      this.onFiltersChange();
+    });
     // Rafraîchir la liste quand un enregistrement en arrière-plan réussit
     this.bgSave.completed$.pipe(takeUntil(this.destroy$)).subscribe((job) => {
       if (job.spec.module === 'adherents') this.refreshData();

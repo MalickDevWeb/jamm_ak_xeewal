@@ -7,6 +7,20 @@
     </div>
   </div>
 
+  <!-- Données non chargées : on le dit (au lieu d'afficher des « 0 » trompeurs) -->
+  <div *ngIf="(errors | keyvalue).length > 0" class="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 flex flex-col md:flex-row md:items-center gap-3" role="alert">
+    <i class="fa-solid fa-triangle-exclamation text-red-500 text-lg shrink-0"></i>
+    <div class="flex-1 min-w-0 text-[13px] text-red-700">
+      <p class="font-bold">Certaines données n'ont pas pu être chargées depuis le serveur :</p>
+      <ul class="mt-1 space-y-0.5">
+        <li *ngFor="let e of errors | keyvalue"><b>{{ sourceLabel(e.key) }}</b> : {{ e.value }}</li>
+      </ul>
+    </div>
+    <button type="button" (click)="loadAll(true)" class="shrink-0 px-4 py-2 rounded-xl bg-white border border-red-200 text-red-700 text-sm font-bold flex items-center gap-2">
+      <i class="fa-solid fa-rotate-right"></i> Réessayer
+    </button>
+  </div>
+
   <!-- Statistiques (valeurs réelles) -->
   <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-5 mb-6">
     <!-- Nombre impair de cartes : la dernière prend toute la largeur sur téléphone (pas de trou) -->
@@ -19,10 +33,11 @@
       <div class="min-w-0">
         <p class="text-[12px] md:text-[13px] text-gray-500 font-medium leading-tight truncate" [title]="s.label">{{ s.label }}</p>
         <h3 class="text-xl md:text-2xl font-black text-gray-900 leading-tight">
-          <ng-container *ngIf="loaded[s.key]; else dots">{{ s.total | number:'1.0-0':'fr' }}</ng-container>
+          <ng-container *ngIf="loaded[s.key]; else dots">{{ hasError(s.key) ? '—' : (s.total | number:'1.0-0':'fr') }}</ng-container>
           <ng-template #dots><span class="text-gray-300">…</span></ng-template>
         </h3>
-        <p class="text-[11px] md:text-xs font-bold mt-0.5 flex items-center gap-1 whitespace-nowrap" [ngClass]="s.thisMonth > 0 ? 'text-[#008d36]' : 'text-gray-400'">
+        <p *ngIf="hasError(s.key)" class="text-[11px] md:text-xs font-bold mt-0.5 text-red-600 flex items-center gap-1"><i class="fa-solid fa-circle-exclamation"></i> Indisponible</p>
+        <p *ngIf="!hasError(s.key)" class="text-[11px] md:text-xs font-bold mt-0.5 flex items-center gap-1 whitespace-nowrap" [ngClass]="s.thisMonth > 0 ? 'text-[#008d36]' : 'text-gray-400'">
           +{{ s.thisMonth }} <span class="font-medium text-gray-400">ce mois</span>
           <i *ngIf="s.thisMonth > 0" class="fa-solid fa-arrow-trend-up"></i>
         </p>
@@ -84,7 +99,8 @@
             </div>
           </div>
         </a>
-        <p *ngIf="loaded['activites'] && recentActivities.length === 0" class="py-6 text-center text-sm text-gray-400">Aucune activité pour le moment</p>
+        <p *ngIf="hasError('activites')" class="py-6 text-center text-sm text-red-600">Activités indisponibles : {{ errors['activites'] }}</p>
+        <p *ngIf="loaded['activites'] && !hasError('activites') && recentActivities.length === 0" class="py-6 text-center text-sm text-gray-400">Aucune activité pour le moment</p>
       </div>
       <a routerLink="/admin/activites" class="w-full text-center text-sm font-bold text-[#008d36] hover:text-[#022c16] transition-colors mt-3 pt-3 border-t border-gray-100">
         Voir toutes les activités <i class="fa-solid fa-arrow-right ml-1"></i>
@@ -105,7 +121,7 @@
 
       <!-- Téléphone : liste compacte -->
       <div class="md:hidden divide-y divide-gray-100">
-        <a *ngFor="let a of recentAdherents" routerLink="/admin/adherents" class="flex items-center gap-3 py-2.5">
+        <a *ngFor="let a of recentAdherents" routerLink="/admin/adherents" [queryParams]="{ q: a.telephone }" class="flex items-center gap-3 py-2.5 active:bg-gray-50 rounded-lg">
           <div class="w-8 h-8 rounded-full bg-[#e6f3eb] text-[#008d36] font-bold flex items-center justify-center text-xs shrink-0">{{ a.prenom?.charAt(0) }}</div>
           <div class="min-w-0 flex-1">
             <p class="text-[14px] font-semibold text-gray-800 truncate">{{ a.prenom }} {{ a.nom }}</p>
@@ -129,7 +145,7 @@
             </tr>
           </thead>
           <tbody class="text-sm divide-y divide-gray-50">
-            <tr *ngFor="let a of recentAdherents" class="hover:bg-gray-50/50 transition-colors">
+            <tr *ngFor="let a of recentAdherents" routerLink="/admin/adherents" [queryParams]="{ q: a.telephone }" class="hover:bg-gray-50/50 transition-colors cursor-pointer" title="Ouvrir dans la liste des adhérents">
               <td class="p-3 py-4">
                 <div class="flex items-center gap-3">
                   <div class="w-8 h-8 rounded-full bg-[#e6f3eb] text-[#008d36] font-bold flex items-center justify-center text-xs">{{ a.prenom?.charAt(0) }}</div>
@@ -150,7 +166,8 @@
           </tbody>
         </table>
       </div>
-      <p *ngIf="loaded['adherents'] && recentAdherents.length === 0" class="py-6 text-center text-sm text-gray-400">Aucun adhérent pour le moment</p>
+      <p *ngIf="hasError('adherents')" class="py-6 text-center text-sm text-red-600">Adhérents indisponibles : {{ errors['adherents'] }}</p>
+      <p *ngIf="loaded['adherents'] && !hasError('adherents') && recentAdherents.length === 0" class="py-6 text-center text-sm text-gray-400">Aucun adhérent pour le moment</p>
     </div>
 
     <!-- Répartition par quartier (réelle) + objectif -->
@@ -159,19 +176,21 @@
       <div class="flex items-center gap-5 mb-6">
         <div class="w-32 h-32 md:w-28 md:h-28 rounded-full relative shrink-0" [style.background]="quartierGradient">
           <div class="absolute inset-3 md:inset-2 bg-white rounded-full flex flex-col items-center justify-center">
-            <span class="text-xl md:text-lg font-black text-gray-900 leading-none">{{ totalAdherents | number:'1.0-0':'fr' }}</span>
+            <span class="text-xl md:text-lg font-black text-gray-900 leading-none">{{ hasError('adherents') ? '—' : (totalAdherents | number:'1.0-0':'fr') }}</span>
             <span class="text-[11px] md:text-[10px] font-medium text-gray-500 mt-0.5">Adhérents</span>
           </div>
         </div>
         <div class="flex-1 min-w-0 space-y-2.5">
-          <div *ngFor="let q of quartierStats" class="flex items-center justify-between gap-2 text-[13px] md:text-xs">
+          <a *ngFor="let q of quartierStats" routerLink="/admin/adherents" [queryParams]="q.name === 'Autres' || q.name === 'Non renseigné' ? {} : { quartier: q.name }"
+             class="flex items-center justify-between gap-2 text-[13px] md:text-xs rounded-lg px-1.5 py-1 -mx-1.5 hover:bg-gray-50 active:bg-gray-100 transition" [title]="'Voir les adhérents : ' + q.name">
             <div class="flex items-center gap-2 min-w-0">
               <span class="w-2.5 h-2.5 rounded-full shrink-0" [style.background]="q.color"></span>
-              <span class="text-gray-700 truncate" [title]="q.name">{{ q.name }}</span>
+              <span class="text-gray-700 truncate">{{ q.name }}</span>
             </div>
-            <span class="font-medium text-gray-500 shrink-0">{{ q.percent }}% ({{ q.count }})</span>
-          </div>
-          <p *ngIf="loaded['adherents'] && quartierStats.length === 0" class="text-xs text-gray-400">Pas encore de données</p>
+            <span class="font-medium text-gray-500 shrink-0 flex items-center gap-1.5">{{ q.percent }}% ({{ q.count }}) <i class="fa-solid fa-chevron-right text-[9px] text-gray-300"></i></span>
+          </a>
+          <p *ngIf="hasError('adherents')" class="text-xs text-red-600">Indisponible</p>
+          <p *ngIf="loaded['adherents'] && !hasError('adherents') && quartierStats.length === 0" class="text-xs text-gray-400">Pas encore de données</p>
         </div>
       </div>
 
