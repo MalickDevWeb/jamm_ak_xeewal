@@ -10,12 +10,13 @@ import { RbacService } from '../../../../core/services/rbac.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { AlertPopupComponent, AlertType } from '../../../../shared/components/alert-popup/alert-popup.component';
 import { environment } from '../../../../../environments/environment';
+import { CategoryPickerComponent } from '../../../../shared/components/category-picker/category-picker.component';
 
 @Component({
   selector: 'app-admin-evenements',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, ConfirmDialogComponent, AlertPopupComponent, BulkActionsBarComponent],
+  imports: [CommonModule, FormsModule, ConfirmDialogComponent, AlertPopupComponent, BulkActionsBarComponent, CategoryPickerComponent],
   template: `
     <div class="animate-fade-in-up min-h-screen md:bg-gradient-to-br md:from-gray-50 md:to-gray-100 md:p-6">
       <div class="flex flex-wrap items-center justify-between gap-3 mb-6 md:mb-8">
@@ -162,16 +163,10 @@ import { environment } from '../../../../../environments/environment';
                 <input type="date" [(ngModel)]="formData.date" class="w-full px-3.5 py-2.5 bg-gray-50/60 border border-gray-200 rounded-xl text-sm text-gray-900 font-medium focus:bg-white focus:border-[#022c16] focus:ring-2 focus:ring-[#022c16]/15 transition-all outline-none">
               </div>
               <div>
-                <label class="block text-[13px] font-bold text-gray-700 mb-1.5">Catégorie</label>
-                <select [(ngModel)]="formData.categorie" class="w-full px-3.5 py-2.5 bg-gray-50/60 border border-gray-200 rounded-xl text-sm text-gray-900 font-medium focus:bg-white focus:border-[#022c16] focus:ring-2 focus:ring-[#022c16]/15 transition-all outline-none cursor-pointer">
-                  <option value="">Général</option>
-                  <option value="Causerie">Causerie</option>
-                  <option value="Rencontre">Rencontre</option>
-                  <option value="Formation">Formation</option>
-                  <option value="Sport">Sport</option>
-                  <option value="Culture">Culture</option>
-                  <option value="Autre">Autre</option>
-                </select>
+                <label for="evenement-categorie" class="block text-[13px] font-bold text-gray-700 mb-1.5">Catégorie</label>
+                <!-- Liste gérée dans « Quartiers & Catégories » ; « + Nouvelle » crée une catégorie sans quitter le formulaire -->
+                <app-category-picker type="categorie_evenement" inputId="evenement-categorie" emptyLabel="Général"
+                  [(value)]="formData.categorie" [canCreate]="canCreateCategory"></app-category-picker>
               </div>
             </div>
 
@@ -376,6 +371,11 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
     statut: 'A_VENIR'
   };
 
+  /** Peut créer une catégorie depuis le formulaire (droit sur les événements ou sur les paramètres). */
+  get canCreateCategory(): boolean {
+    return ['events.create', 'events.update', 'settings.update'].some((p) => this.rbac.hasPermission(p));
+  }
+
   constructor(
     private adminData: AdminDataService,
     public rbac: RbacService,
@@ -520,10 +520,7 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
       }
     }
 
-    const allowedCategories = ['Causerie', 'Rencontre', 'Formation', 'Sport', 'Culture', 'Autre'];
-    if (this.formData.categorie && !allowedCategories.includes(this.formData.categorie)) {
-      this.formData.categorie = 'Autre';
-    }
+    this.formData.categorie = (this.formData.categorie || '').trim();
 
     const allowedStatuts = ['BROUILLON', 'A_VENIR', 'EN_COURS', 'TERMINE', 'ANNULE'];
     if (!allowedStatuts.includes(this.formData.statut)) {
