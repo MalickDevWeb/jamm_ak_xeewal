@@ -29,7 +29,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
         <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
           <i class="fa-solid fa-pen-ruler text-[#008d36] text-2xl"></i>
         </div>
-        <div>
+        <div class="min-w-0">
           <h2 class="text-2xl font-black text-gray-900 tracking-tight">Contenu Éditorial</h2>
           <p class="text-[13px] text-gray-500 font-medium mt-0.5">Modifiez les textes des pages <strong class="text-[#022c16]">Le Mouvement</strong> et <strong class="text-[#022c16]">Nos Axes</strong>.</p>
         </div>
@@ -37,16 +37,16 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
     </div>
 
     <!-- Tabs -->
-    <div class="flex gap-2 mb-6 bg-white p-2 rounded-2xl border border-gray-100 shadow-sm w-max">
-      <button (click)="activeTab = 'home'"
+    <div class="flex gap-2 mb-6 bg-white p-2 rounded-2xl border border-gray-100 shadow-sm max-w-full sm:w-max overflow-x-auto">
+      <button (click)="activeTab = 'home'" class="shrink-0 whitespace-nowrap"
         [class]="activeTab === 'home' ? 'px-5 py-2.5 bg-[#e6f3eb] text-[#008d36] rounded-xl text-sm font-bold shadow-sm' : 'px-5 py-2.5 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-xl text-sm font-bold transition-colors'">
         <i class="fa-solid fa-house mr-2"></i> Accueil
       </button>
-      <button (click)="activeTab = 'mouvement'"
+      <button (click)="activeTab = 'mouvement'" class="shrink-0 whitespace-nowrap"
         [class]="activeTab === 'mouvement' ? 'px-5 py-2.5 bg-[#e6f3eb] text-[#008d36] rounded-xl text-sm font-bold shadow-sm' : 'px-5 py-2.5 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-xl text-sm font-bold transition-colors'">
         <i class="fa-solid fa-seedling mr-2"></i> Le Mouvement
       </button>
-      <button (click)="activeTab = 'axes'"
+      <button (click)="activeTab = 'axes'" class="shrink-0 whitespace-nowrap"
         [class]="activeTab === 'axes' ? 'px-5 py-2.5 bg-[#e6f3eb] text-[#008d36] rounded-xl text-sm font-bold shadow-sm' : 'px-5 py-2.5 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-xl text-sm font-bold transition-colors'">
         <i class="fa-solid fa-network-wired mr-2"></i> Nos Axes
       </button>
@@ -86,14 +86,14 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
         <div class="space-y-4">
           <div>
             <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Changer la photo</label>
-            <div class="flex gap-3">
+            <div class="flex flex-col sm:flex-row gap-3">
               <input type="file" (change)="onUploadPhoto($event)" accept="image/*" class="hidden" #photoInput>
               <button (click)="photoInput.click()"
-                class="px-4 py-2 bg-[#e6f3eb] text-[#008d36] font-bold rounded-lg hover:bg-[#d1e8d9] transition-colors flex items-center gap-2">
+                class="px-4 py-2 bg-[#e6f3eb] text-[#008d36] font-bold rounded-lg hover:bg-[#d1e8d9] transition-colors flex items-center justify-center gap-2 shrink-0">
                 <i class="fa-solid fa-cloud-arrow-up"></i> {{ photoFile ? 'Changer l’image' : 'Choisir une image' }}
               </button>
               <input [(ngModel)]="home.presidentPhoto" type="text"
-                class="flex-1 px-4 py-2 border border-gray-200 bg-gray-50 rounded-lg text-sm focus:ring-1 focus:ring-[#022c16] focus:border-[#022c16] transition-all outline-none"
+                class="flex-1 min-w-0 px-4 py-2 border border-gray-200 bg-gray-50 rounded-lg text-sm focus:ring-1 focus:ring-[#022c16] focus:border-[#022c16] transition-all outline-none"
                 placeholder="URL de l'image (auto après enregistrement)">
             </div>
             <p class="text-[11px] text-gray-400 font-medium mt-2">L'image reste sur cet appareil et n'est envoyée qu'au moment de l'enregistrement.</p>
@@ -174,7 +174,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
         </div>
       </div>
 
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3">
         <button (click)="toggleStatus('home')"
           [ngClass]="home.status !== 'DRAFT' ? 'bg-[#e6f3eb] text-[#008d36] hover:bg-[#d1e8d9]' : 'bg-amber-100 text-amber-700 hover:bg-amber-200'"
           class="px-5 py-3 font-bold rounded-xl transition-colors flex items-center gap-2 shadow-sm border-none cursor-pointer">
@@ -260,7 +260,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
         </div>
       </div>
 
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3">
         <button (click)="toggleStatus('mouvement')"
           [ngClass]="mouvement.status !== 'DRAFT' ? 'bg-[#e6f3eb] text-[#008d36] hover:bg-[#d1e8d9]' : 'bg-amber-100 text-amber-700 hover:bg-amber-200'"
           class="px-5 py-3 font-bold rounded-xl transition-colors flex items-center gap-2 shadow-sm border-none cursor-pointer">
@@ -328,7 +328,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
         </div>
       </div>
 
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3">
         <button (click)="toggleStatus('axes')"
           [ngClass]="axes.status !== 'DRAFT' ? 'bg-[#e6f3eb] text-[#008d36] hover:bg-[#d1e8d9]' : 'bg-amber-100 text-amber-700 hover:bg-amber-200'"
           class="px-5 py-3 font-bold rounded-xl transition-colors flex items-center gap-2 shadow-sm border-none cursor-pointer">
@@ -347,7 +347,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
     </div>
 
     <!-- Success toast -->
-    <div *ngIf="saved" class="fixed bottom-6 right-6 bg-[#008d36] text-white px-6 py-4 rounded-2xl shadow-xl flex items-center gap-3 animate-fade-in-up z-50">
+    <div *ngIf="saved" class="fixed bottom-6 left-4 right-4 sm:left-auto sm:right-6 bg-[#008d36] text-white px-6 py-4 rounded-2xl shadow-xl flex items-center gap-3 animate-fade-in-up z-50">
       <i class="fa-solid fa-circle-check text-xl"></i>
       <div>
         <p class="font-black text-sm">Contenu enregistré !</p>

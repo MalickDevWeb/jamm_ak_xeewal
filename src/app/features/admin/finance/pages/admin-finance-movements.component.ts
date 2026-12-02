@@ -10,29 +10,50 @@ import { FinanceMovementsService, FinancialMovement } from '../../../../core/ser
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="animate-fade-in-up">
-      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm gap-4">
-        <div class="flex items-center gap-4">
-          <div class="w-14 h-14 rounded-2xl bg-indigo-50 flex items-center justify-center shrink-0">
-            <i class="fa-solid fa-clock-rotate-left text-indigo-600 text-2xl"></i>
+      <!-- Header -->
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+        <div class="flex items-center gap-4 min-w-0">
+          <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-clock-rotate-left text-[#008d36] text-2xl"></i>
           </div>
-          <div>
+          <div class="min-w-0">
             <h2 class="text-2xl font-black text-gray-900 tracking-tight">Journal des mouvements</h2>
             <p class="text-[13px] text-gray-500 font-medium mt-0.5">Historique complet des transactions financières</p>
           </div>
         </div>
-        
-        <div class="flex items-center gap-3 w-full sm:w-auto">
-          <select [(ngModel)]="filters.direction" (change)="loadMovements()" class="bg-gray-50 border border-gray-200 text-gray-700 text-sm rounded-xl px-4 py-2 focus:ring-2 focus:ring-[#022c16]/20 focus:border-[#022c16] outline-none">
-            <option value="">Tous les flux</option>
-            <option value="CREDIT">Crédit (+)</option>
-            <option value="DEBIT">Débit (-)</option>
-          </select>
-          <select [(ngModel)]="filters.sourceType" (change)="loadMovements()" class="bg-gray-50 border border-gray-200 text-gray-700 text-sm rounded-xl px-4 py-2 focus:ring-2 focus:ring-[#022c16]/20 focus:border-[#022c16] outline-none">
-            <option value="">Toutes les sources</option>
-            <option value="PAYMENT">Paiement / Cotisation</option>
-            <option value="EXPENSE">Dépense</option>
-            <option value="REFUND">Remboursement</option>
-          </select>
+      </div>
+
+      <!-- Filtres -->
+      <div class="bg-white border border-gray-100 rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.02)] p-6 mb-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Flux -->
+          <div>
+            <label class="block text-[11px] font-black text-gray-500 uppercase tracking-wide mb-2">FLUX</label>
+            <div class="relative">
+              <select [(ngModel)]="filters.direction" (change)="loadMovements()" class="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-100 rounded-xl text-[13px] font-semibold text-gray-700 focus:outline-none focus:border-[#022c16] appearance-none">
+                <option value="">Tous les flux</option>
+                <option value="CREDIT">Crédit (+)</option>
+                <option value="DEBIT">Débit (-)</option>
+              </select>
+              <i class="fa-solid fa-arrow-right-arrow-left absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+              <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 text-[10px] pointer-events-none"></i>
+            </div>
+          </div>
+
+          <!-- Source -->
+          <div>
+            <label class="block text-[11px] font-black text-gray-500 uppercase tracking-wide mb-2">SOURCE</label>
+            <div class="relative">
+              <select [(ngModel)]="filters.sourceType" (change)="loadMovements()" class="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-100 rounded-xl text-[13px] font-semibold text-gray-700 focus:outline-none focus:border-[#022c16] appearance-none">
+                <option value="">Toutes les sources</option>
+                <option value="PAYMENT">Paiement / Cotisation</option>
+                <option value="EXPENSE">Dépense</option>
+                <option value="REFUND">Remboursement</option>
+              </select>
+              <i class="fa-solid fa-layer-group absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+              <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 text-[10px] pointer-events-none"></i>
+            </div>
+          </div>
         </div>
       </div>
 

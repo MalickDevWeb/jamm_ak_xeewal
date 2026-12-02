@@ -15,15 +15,23 @@ interface GroupedPermissions {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-2xl font-bold text-gray-900">Gestion des Profils & Permissions</h2>
-          <p class="text-gray-500 text-sm mt-1">Créez des profils personnalisés et attribuez-leur des permissions spécifiques.</p>
+      <!-- Header -->
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+        <div class="flex items-center gap-4 min-w-0">
+          <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-user-shield text-[#008d36] text-2xl"></i>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-2xl font-black text-gray-900 tracking-tight">Gestion des Profils & Permissions</h2>
+            <p class="text-[13px] text-gray-500 font-medium mt-0.5">Créez des profils personnalisés et attribuez-leur des permissions spécifiques.</p>
+          </div>
         </div>
-        <button (click)="openModal()" class="px-4 py-2 bg-[#022c16] text-white rounded-lg text-sm font-medium hover:bg-[#011a0d] transition-colors shadow-sm flex items-center gap-2">
-          <i class="fa-solid fa-plus"></i>
-          Nouveau Profil
-        </button>
+        <div class="flex flex-wrap items-center gap-3">
+          <button (click)="openModal()" class="px-5 py-2.5 bg-[#022c16] text-white rounded-xl text-sm font-bold shadow-sm hover:bg-[#008d36] transition-colors flex items-center gap-2 whitespace-nowrap">
+            <i class="fa-solid fa-plus"></i>
+            Nouveau Profil
+          </button>
+        </div>
       </div>
 
       <ng-container *ngIf="loading">

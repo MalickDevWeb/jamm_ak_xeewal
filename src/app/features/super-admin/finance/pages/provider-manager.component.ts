@@ -10,10 +10,16 @@ import { environment } from '../../../../../environments/environment';
   imports: [CommonModule, FormsModule],
   template: `
     <div class="space-y-6">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-2xl font-bold text-gray-900">Moyens de Paiement</h2>
-          <p class="text-gray-500 text-sm mt-1">Configurez les connecteurs de paiement (Wave, Orange Money, Manuel)</p>
+      <!-- Header -->
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+        <div class="flex items-center gap-4 min-w-0">
+          <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-credit-card text-[#008d36] text-2xl"></i>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-2xl font-black text-gray-900 tracking-tight">Moyens de Paiement</h2>
+            <p class="text-[13px] text-gray-500 font-medium mt-0.5">Configurez les connecteurs de paiement (Wave, Orange Money, Manuel)</p>
+          </div>
         </div>
       </div>
 
