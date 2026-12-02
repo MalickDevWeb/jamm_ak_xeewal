@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, of, shareReplay, throwError } from 'rxjs';
-import { tap, catchError } from 'rxjs/operators';
+import { tap, catchError, map } from 'rxjs/operators';
 
 import { environment } from '../../../environments/environment';
 
@@ -112,7 +112,10 @@ export class AdminDataService {
   uploadMedia(file: File): Observable<any> {
     const formData = new FormData();
     formData.append('file', file);
-    return this.http.post(`${this.apiUrl}/upload`, formData);
+    // Le serveur renvoie { success, url } : on expose aussi data.url, attendu par les écrans d'administration
+    return this.http.post<any>(`${this.apiUrl}/upload`, formData).pipe(
+      map((res: any) => ({ ...res, data: { ...(res?.data || {}), url: res?.data?.url ?? res?.url } }))
+    );
   }
 
   // --- Settings ---

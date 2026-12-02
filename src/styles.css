@@ -128,3 +128,24 @@
   }
   .reveal { opacity: 1 !important; transform: none !important; }
 }
+
+/* ===== Rangées de pastilles défilantes (mobile) : défilement au doigt, sans barre visible ===== */
+.chip-scroller {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 0.25rem;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;            /* Firefox */
+  -ms-overflow-style: none;         /* ancien Edge */
+  /* Fondu sur le bord droit : indique qu'il y a d'autres choix */
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  /* marge intérieure : laisse respirer l'ombre des pastilles (sinon coupée en rectangle) */
+  padding: 0.5rem 1.75rem 0.625rem 0.5rem;
+  margin: -0.5rem -0.5rem -0.125rem;
+}
+.chip-scroller::-webkit-scrollbar { display: none; } /* Chrome, Safari, Android */
+.chip-scroller > * { scroll-snap-align: start; flex-shrink: 0; }

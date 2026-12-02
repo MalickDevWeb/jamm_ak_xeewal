@@ -143,7 +143,7 @@ interface NavItem {
       </div>
 
       <!-- Main Content -->
-      <main class="flex-1 lg:ml-[260px] pt-16 lg:pt-0 min-h-screen flex flex-col relative">
+      <main class="flex-1 min-w-0 lg:ml-[260px] pt-16 lg:pt-0 min-h-screen flex flex-col relative">
         <!-- Top Header Bar -->
         <header class="hidden lg:flex h-24 items-center justify-between px-8 bg-[#f8fafc] sticky top-0 z-20">
           <div>
@@ -211,7 +211,7 @@ interface NavItem {
         </header>
 
         <!-- Page Content -->
-        <div class="flex-1 p-4 lg:p-8">
+        <div class="flex-1 min-w-0 p-4 lg:p-8">
           <router-outlet></router-outlet>
         </div>
       </main>
