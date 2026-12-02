@@ -38,8 +38,57 @@ import { ConfirmDialogComponent } from '../../../../shared/components/confirm-di
         (cancel)="showConfirmDialog = false">
       </app-confirm-dialog>
 
-      <!-- Header Section -->
-      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+      <!-- ===== Téléphone : en-tête, bascule Membres / Profils (même format que Adhérents) ===== -->
+      <div class="md:hidden">
+        <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#e6f3eb] to-[#f3faf5] border border-[#d1e8d9] p-5 mb-4 flex items-center gap-4">
+          <div class="absolute -right-6 -bottom-8 w-28 h-28 rounded-full bg-[#008d36]/15"></div>
+          <div class="absolute -right-2 -top-10 w-24 h-24 rounded-full bg-white/60"></div>
+          <i class="fa-solid fa-user-shield text-[#008d36] text-4xl relative shrink-0"></i>
+          <div class="relative min-w-0 flex-1">
+            <h2 class="text-[24px] font-black text-gray-900 leading-tight">Équipe & Profils</h2>
+            <p class="text-[13px] text-gray-600">Membres de l'équipe et droits d'accès</p>
+          </div>
+          <button (click)="loadAllData()" [disabled]="isLoading" aria-label="Actualiser" class="relative w-9 h-9 rounded-full bg-white/80 text-gray-600 flex items-center justify-center shrink-0 disabled:opacity-50">
+            <i class="fa-solid fa-arrows-rotate text-xs" [class.fa-spin]="isLoading"></i>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-3 flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0"><i class="fa-solid fa-users text-[#008d36]"></i></div>
+            <div class="min-w-0"><p class="text-xl font-black text-gray-900 leading-none">{{ users.length }}</p><p class="text-[11px] text-gray-500 mt-1 leading-tight">Membres · {{ activeUsersCount }} actif{{ activeUsersCount > 1 ? 's' : '' }}</p></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-3 flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-full bg-amber-50 flex items-center justify-center shrink-0"><i class="fa-solid fa-id-badge text-amber-600"></i></div>
+            <div class="min-w-0"><p class="text-xl font-black text-gray-900 leading-none">{{ profiles.length }}</p><p class="text-[11px] text-gray-500 mt-1 leading-tight">Profils d'accès</p></div>
+          </div>
+        </div>
+
+        <button *ngIf="activeTab === 'users'" (click)="openCreateUserModal()" class="w-full py-3.5 mb-3 bg-[#0b7a35] text-white rounded-full text-[15px] font-bold shadow-[0_6px_16px_rgba(0,141,54,0.25)] flex items-center justify-center gap-2 active:scale-[0.99] transition">
+          <i class="fa-solid fa-user-plus"></i> Nouveau membre
+        </button>
+        <button *ngIf="activeTab === 'profiles'" (click)="openCreateProfileModal()" class="w-full py-3.5 mb-3 bg-[#0b7a35] text-white rounded-full text-[15px] font-bold shadow-[0_6px_16px_rgba(0,141,54,0.25)] flex items-center justify-center gap-2 active:scale-[0.99] transition">
+          <i class="fa-solid fa-plus"></i> Nouveau profil
+        </button>
+
+        <div class="grid grid-cols-2 gap-1 p-1 mb-4 bg-white border border-gray-100 rounded-full shadow-[0_2px_10px_rgba(0,0,0,0.03)]" role="tablist">
+          <button type="button" role="tab" [attr.aria-selected]="activeTab === 'users'" (click)="activeTab = 'users'"
+                  class="py-2.5 rounded-full text-[13px] font-bold flex items-center justify-center gap-2 transition"
+                  [ngClass]="activeTab === 'users' ? 'bg-[#022c16] text-white shadow-sm' : 'text-gray-600'">
+            <i class="fa-solid fa-users text-xs"></i> Membres
+            <span class="text-[11px] px-1.5 rounded-full" [ngClass]="activeTab === 'users' ? 'bg-white/20' : 'bg-gray-100'">{{ users.length }}</span>
+          </button>
+          <button type="button" role="tab" [attr.aria-selected]="activeTab === 'profiles'" (click)="activeTab = 'profiles'"
+                  class="py-2.5 rounded-full text-[13px] font-bold flex items-center justify-center gap-2 transition"
+                  [ngClass]="activeTab === 'profiles' ? 'bg-[#022c16] text-white shadow-sm' : 'text-gray-600'">
+            <i class="fa-solid fa-id-badge text-xs"></i> Profils
+            <span class="text-[11px] px-1.5 rounded-full" [ngClass]="activeTab === 'profiles' ? 'bg-white/20' : 'bg-gray-100'">{{ profiles.length }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Header Section (tablette et ordinateur) -->
+      <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
         <div class="flex items-center gap-4">
           <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
             <i class="fa-solid fa-user-shield text-[#008d36] text-2xl"></i>
@@ -68,7 +117,7 @@ import { ConfirmDialogComponent } from '../../../../shared/components/confirm-di
       </div>
 
       <!-- Tab Navigation -->
-      <div class="flex items-center gap-2 mb-6 border-b border-gray-200">
+      <div class="hidden md:flex items-center gap-2 mb-6 border-b border-gray-200">
         <button
           (click)="activeTab = 'users'"
           [class.border-[#022c16]]="activeTab === 'users'"
@@ -95,8 +144,103 @@ import { ConfirmDialogComponent } from '../../../../shared/components/confirm-di
       <!-- TAB 1: MEMBRES DE L'ÉQUIPE                                        -->
       <!-- ================================================================= -->
       <div *ngIf="activeTab === 'users'" class="space-y-6">
-        <!-- Search & Filter Bar -->
-        <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+        <!-- Téléphone : recherche et filtres en pastilles -->
+        <div class="md:hidden -mt-2">
+          <div class="relative mb-3">
+            <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+            <input type="search" [(ngModel)]="searchQuery" (ngModelChange)="onFilterChange()" placeholder="Rechercher un membre..." aria-label="Rechercher un membre"
+              class="w-full bg-white border border-gray-100 rounded-full pl-11 pr-4 py-3 text-[14px] text-gray-700 shadow-[0_2px_10px_rgba(0,0,0,0.03)] focus:outline-none focus:border-[#008d36]">
+          </div>
+          <div class="chip-scroller">
+            <label class="relative shrink-0 rounded-full flex items-center gap-2 pl-3 pr-8 py-2 text-[13px] font-bold bg-[#0b7a35] text-white">
+              <i class="fa-solid fa-circle-half-stroke text-xs"></i>{{ statusFilterLabel }}
+              <i class="fa-solid fa-chevron-down text-[10px] absolute right-3"></i>
+              <select [(ngModel)]="selectedStatusFilter" (ngModelChange)="onFilterChange()" aria-label="Filtrer par statut" class="absolute inset-0 opacity-0 w-full">
+                <option value="ALL">Tous les statuts</option><option value="ACTIVE">Actifs</option><option value="INACTIVE">Inactifs</option>
+              </select>
+            </label>
+            <label class="relative shrink-0 rounded-full flex items-center gap-2 pl-3 pr-8 py-2 text-[13px] font-bold border max-w-[220px]"
+                   [ngClass]="selectedProfileFilter !== 'ALL' ? 'bg-[#e6f3eb] border-[#008d36] text-[#0b7a35]' : 'bg-gray-50 border-gray-200 text-gray-700'">
+              <i class="fa-solid fa-id-badge text-xs text-[#008d36]"></i><span class="truncate">{{ profileFilterLabel }}</span>
+              <i class="fa-solid fa-chevron-down text-[10px] absolute right-3"></i>
+              <select [(ngModel)]="selectedProfileFilter" (ngModelChange)="onFilterChange()" aria-label="Filtrer par profil" class="absolute inset-0 opacity-0 w-full">
+                <option value="ALL">Tous les profils</option><option *ngFor="let p of profiles" [value]="p.id">{{ p.name }}</option>
+              </select>
+            </label>
+            <button *ngIf="hasActiveFilters" type="button" (click)="resetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+              <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+            </button>
+          </div>
+        </div>
+
+        <!-- Téléphone : liste en cartes -->
+        <div class="md:hidden space-y-3">
+          <div *ngIf="isLoading" class="bg-white border border-gray-100 rounded-2xl p-8 text-center text-sm text-gray-400">
+            <i class="fa-solid fa-circle-notch fa-spin text-[#008d36] mr-2"></i>Chargement des membres…
+          </div>
+          <ng-container *ngIf="!isLoading">
+            <button *ngFor="let u of filteredUsers" type="button" (click)="mobileSheet = u"
+              class="w-full text-left bg-white border border-gray-100 rounded-2xl p-4 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex items-center gap-3 active:bg-gray-50 transition">
+              <div class="w-14 h-14 rounded-full bg-gradient-to-br from-[#022c16] to-[#0b7a35] text-white text-2xl font-black flex items-center justify-center shrink-0">
+                {{ (u.name.charAt(0) || 'U').toUpperCase() }}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-start justify-between gap-2">
+                  <p class="font-bold text-gray-900 text-[16px] leading-tight break-words">{{ u.name }}</p>
+                  <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="u.actif ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'">{{ u.actif ? 'Actif' : 'Inactif' }}</span>
+                </div>
+                <div class="mt-1.5 space-y-0.5 text-[13px] text-gray-500">
+                  <p class="flex items-center gap-2 min-w-0"><i class="fa-regular fa-envelope text-[11px] w-3.5 shrink-0"></i><span class="truncate">{{ u.email }}</span></p>
+                  <p *ngIf="u.telephone" class="flex items-center gap-2"><i class="fa-solid fa-phone text-[11px] w-3.5"></i>{{ u.telephone }}</p>
+                  <p class="flex items-center gap-2 min-w-0">
+                    <i class="text-[11px] w-3.5 shrink-0" [ngClass]="u.profile?.isSystem ? 'fa-solid fa-crown text-amber-500' : 'fa-solid fa-shield-halved text-[#008d36]'"></i>
+                    <span class="truncate font-semibold" [ngClass]="u.profile ? (u.profile.isSystem ? 'text-amber-700' : 'text-[#0b7a35]') : 'text-gray-400 italic font-normal'">{{ u.profile?.name || 'Aucun profil' }}</span>
+                  </p>
+                </div>
+              </div>
+              <span class="w-9 h-9 rounded-full bg-gray-50 text-gray-500 flex items-center justify-center shrink-0" aria-hidden="true"><i class="fa-solid fa-chevron-right text-xs"></i></span>
+            </button>
+            <div *ngIf="filteredUsers.length === 0" class="bg-white border border-gray-100 rounded-2xl p-8 text-center text-sm text-gray-400">
+              {{ hasActiveFilters ? 'Aucun membre ne correspond à ces filtres' : 'Aucun membre' }}
+            </div>
+          </ng-container>
+        </div>
+
+        <!-- Téléphone : fiche d'actions d'un membre -->
+        <div *ngIf="mobileSheet" class="md:hidden fixed inset-0 z-50 flex items-end" role="dialog" aria-modal="true" [attr.aria-label]="'Actions pour ' + mobileSheet.name">
+          <div class="absolute inset-0 bg-black/40" (click)="mobileSheet = null"></div>
+          <div class="relative w-full bg-white rounded-t-3xl p-5 pb-8 max-h-[85vh] overflow-y-auto animate-fade-in-up">
+            <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-4"></div>
+            <div class="flex items-center gap-3 mb-4">
+              <div class="w-12 h-12 rounded-full bg-gradient-to-br from-[#022c16] to-[#0b7a35] text-white text-xl font-black flex items-center justify-center shrink-0">{{ (mobileSheet.name.charAt(0) || 'U').toUpperCase() }}</div>
+              <div class="min-w-0 flex-1">
+                <p class="font-black text-gray-900 text-lg leading-tight break-words">{{ mobileSheet.name }}</p>
+                <p class="text-[12px] font-semibold" [ngClass]="mobileSheet.profile?.isSystem ? 'text-amber-700' : 'text-[#0b7a35]'">{{ mobileSheet.profile?.name || 'Aucun profil assigné' }}</p>
+              </div>
+              <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="mobileSheet.actif ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'">{{ mobileSheet.actif ? 'Actif' : 'Inactif' }}</span>
+            </div>
+            <div class="bg-gray-50 rounded-2xl p-3 mb-4 space-y-1.5 text-[13px] text-gray-600">
+              <a [href]="'mailto:' + mobileSheet.email" class="flex items-center gap-2 font-semibold text-[#0b7a35] min-w-0"><i class="fa-regular fa-envelope text-[11px] w-4 shrink-0"></i><span class="truncate">{{ mobileSheet.email }}</span></a>
+              <a *ngIf="mobileSheet.telephone" [href]="'tel:' + mobileSheet.telephone" class="flex items-center gap-2 font-semibold text-[#0b7a35]"><i class="fa-solid fa-phone text-[11px] w-4"></i>{{ mobileSheet.telephone }}</a>
+              <p class="flex items-center gap-2"><i class="fa-regular fa-calendar text-[11px] w-4"></i>Ajouté le {{ mobileSheet.createdAt | date:'dd/MM/yyyy à HH:mm' }}</p>
+            </div>
+            <div class="grid grid-cols-1 gap-2">
+              <button type="button" (click)="sheetAction('toggle')"
+                class="w-full py-3 rounded-xl font-bold flex items-center justify-center gap-2"
+                [ngClass]="mobileSheet.actif ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-[#0b7a35] text-white'">
+                <i class="fa-solid" [ngClass]="mobileSheet.actif ? 'fa-ban' : 'fa-check'"></i> {{ mobileSheet.actif ? 'Désactiver le compte' : 'Activer le compte' }}
+              </button>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" (click)="sheetAction('edit')" class="py-3 rounded-xl bg-gray-50 text-gray-700 font-bold flex items-center justify-center gap-2"><i class="fa-solid fa-pen text-sm"></i> Modifier</button>
+                <button type="button" (click)="sheetAction('delete')" class="py-3 rounded-xl bg-red-50 text-red-600 font-bold flex items-center justify-center gap-2"><i class="fa-solid fa-trash text-sm"></i> Supprimer</button>
+              </div>
+              <button type="button" (click)="mobileSheet = null" class="w-full py-3 rounded-xl text-gray-500 font-semibold mt-1">Fermer</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Search & Filter Bar (tablette et ordinateur) -->
+        <div class="hidden bg-white p-5 rounded-2xl border border-gray-100 shadow-sm md:flex flex-col md:flex-row items-center justify-between gap-4">
           <div class="relative w-full md:w-96">
             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
             <input
@@ -129,8 +273,8 @@ import { ConfirmDialogComponent } from '../../../../shared/components/confirm-di
           </div>
         </div>
 
-        <!-- Users Table Card -->
-        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+        <!-- Users Table Card (tablette et ordinateur) -->
+        <div class="hidden md:block bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
               <thead>
@@ -241,10 +385,10 @@ import { ConfirmDialogComponent } from '../../../../shared/components/confirm-di
       <!-- TAB 2: PROFILS & DROITS MODULAIRES                                -->
       <!-- ================================================================= -->
       <div *ngIf="activeTab === 'profiles'" class="space-y-6">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
           <div
             *ngFor="let p of profiles"
-            class="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between relative group">
+            class="bg-white rounded-2xl border border-gray-100 p-4 sm:p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between relative group min-w-0">
             
             <div>
               <!-- Top Row -->
@@ -331,8 +475,8 @@ import { ConfirmDialogComponent } from '../../../../shared/components/confirm-di
       <!-- ================================================================= -->
       <!-- MODAL: CRÉER / MODIFIER UN PROFIL                                 -->
       <!-- ================================================================= -->
-      <div *ngIf="showProfileModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm animate-fade-in">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div *ngIf="showProfileModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-gray-900/50 backdrop-blur-sm animate-fade-in">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden max-h-[92vh] sm:max-h-[90vh] flex flex-col">
           <!-- Modal Header -->
           <div class="px-6 py-5 bg-[#022c16] text-white flex items-center justify-between">
             <div class="flex items-center gap-3">
@@ -459,8 +603,8 @@ import { ConfirmDialogComponent } from '../../../../shared/components/confirm-di
       <!-- ================================================================= -->
       <!-- MODAL: CRÉER / MODIFIER UN MEMBRE                                 -->
       <!-- ================================================================= -->
-      <div *ngIf="showUserModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm animate-fade-in">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+      <div *ngIf="showUserModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-gray-900/50 backdrop-blur-sm animate-fade-in">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto">
           <!-- Modal Header -->
           <div class="px-6 py-5 bg-[#022c16] text-white flex items-center justify-between">
             <div class="flex items-center gap-3">
@@ -602,6 +746,8 @@ export class AdminMembresComponent implements OnInit, OnDestroy {
 
   // Filters
   searchQuery = '';
+  /** Membre dont la fiche d'actions est ouverte (téléphone). */
+  mobileSheet: AdminUserItem | null = null;
   selectedProfileFilter = 'ALL';
   selectedStatusFilter = 'ALL';
 
@@ -690,6 +836,40 @@ export class AdminMembresComponent implements OnInit, OnDestroy {
   }
 
   // --- Filters ---
+  get activeUsersCount(): number {
+    return this.users.filter((u) => u.actif).length;
+  }
+
+  get hasActiveFilters(): boolean {
+    return !!this.searchQuery.trim() || this.selectedProfileFilter !== 'ALL' || this.selectedStatusFilter !== 'ALL';
+  }
+
+  get statusFilterLabel(): string {
+    return this.selectedStatusFilter === 'ACTIVE' ? 'Actifs' : this.selectedStatusFilter === 'INACTIVE' ? 'Inactifs' : 'Tous';
+  }
+
+  get profileFilterLabel(): string {
+    if (this.selectedProfileFilter === 'ALL') return 'Profil';
+    return this.profiles.find((p) => p.id === this.selectedProfileFilter)?.name || 'Profil';
+  }
+
+  resetFilters() {
+    this.searchQuery = '';
+    this.selectedProfileFilter = 'ALL';
+    this.selectedStatusFilter = 'ALL';
+    this.onFilterChange();
+  }
+
+  /** Action choisie dans la fiche mobile : la fiche se ferme puis l'action habituelle s'exécute. */
+  sheetAction(action: 'toggle' | 'edit' | 'delete') {
+    const u = this.mobileSheet;
+    if (!u) return;
+    this.mobileSheet = null;
+    if (action === 'toggle') this.toggleUserStatus(u);
+    else if (action === 'edit') this.openEditUserModal(u);
+    else this.confirmDeleteUser(u);
+  }
+
   onFilterChange() {
     this.applyFilters();
   }
