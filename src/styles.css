@@ -113,8 +113,15 @@
 }
 
 @media (max-width: 768px) {
+  /* Téléphone : pas de flou (coûteux) */
   .backdrop-blur-md, .backdrop-blur-lg, .backdrop-blur-xl {
     backdrop-filter: none !important;
+  }
+  /* Sans flou, un fond BLANC translucide devient opaque pour rester lisible.
+     Seulement les fonds déjà blancs : avant, TOUS les éléments floutés devenaient blancs
+     (bouton fermer noir de la visionneuse, cercles « lecture », bandeaux sombres…). */
+  .glass,
+  :is(.backdrop-blur-md, .backdrop-blur-lg, .backdrop-blur-xl):is(.bg-white\/80, .bg-white\/90, .bg-white\/95) {
     background-color: rgba(255, 255, 255, 0.98) !important;
   }
 }

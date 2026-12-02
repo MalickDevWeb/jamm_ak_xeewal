@@ -29,6 +29,7 @@ import { CategoryPickerComponent } from '../../../../shared/components/category-
 import { PublicVisibilityComponent } from '../../../../shared/components/public-visibility/public-visibility.component';
 import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
+import { mediaCover, mediaThumbnail, mediaPreviewVideo } from '../../../../shared/utils/media-thumbnail';
 @Component({
   selector: 'app-admin-activites',
   standalone: true,
@@ -156,7 +157,7 @@ import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit'
 
       <!-- Liste en cartes : téléphone -->
       <div *ngIf="!isLoading() && activites().length > 0" class="m-list mb-8">
-        <app-m-card *ngFor="let a of mFilteredActivites; trackBy: trackById" [title]="a.titre" [image]="mCover(a)" icon="fa-solid fa-image"
+        <app-m-card *ngFor="let a of mFilteredActivites; trackBy: trackById" [title]="a.titre" [image]="mCover(a)" [video]="mVideo(a)" icon="fa-solid fa-image"
           [badge]="a.statut === 'PUBLIE' ? 'Publiée' : 'Brouillon'" [badgeClass]="mStatutClass(a.statut)" [selected]="isSelected(a.id)" (tap)="openSheet(a)">
           <p><i class="fa-solid fa-tag"></i><span>{{ a.categorie || 'Sans catégorie' }}</span></p>
           <p><i class="fa-regular fa-calendar"></i><span>{{ a.date | date:'dd/MM/yyyy' }}</span></p>
@@ -168,8 +169,9 @@ import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit'
       <!-- Fiche d'actions : téléphone -->
       <app-m-sheet [open]="!!sheet" [label]="'Actions pour ' + (sheet?.titre || '')" (closed)="closeSheet()">
         <ng-container *ngIf="sheet">
-          <div *ngIf="mCover(sheet)" class="relative h-40 rounded-2xl overflow-hidden bg-gray-100 mb-4">
-            <img [src]="mCover(sheet)" alt="" class="w-full h-full object-cover" onerror="this.style.display='none'">
+          <div *ngIf="mCover(sheet) || mVideo(sheet)" class="relative h-40 rounded-2xl overflow-hidden bg-gray-100 mb-4">
+            <img *ngIf="mCover(sheet)" [src]="mCover(sheet)" alt="" class="w-full h-full object-cover" onerror="this.style.display='none'">
+            <video *ngIf="!mCover(sheet) && mVideo(sheet)" [src]="mVideo(sheet)" muted playsinline preload="metadata" aria-hidden="true" tabindex="-1" class="w-full h-full object-cover pointer-events-none"></video>
             <div *ngIf="sheet.typeMedia === 'VIDEOS'" class="absolute inset-0 flex items-center justify-center pointer-events-none">
               <div class="w-12 h-12 bg-white/30 backdrop-blur-md rounded-full flex items-center justify-center"><i class="fa-solid fa-play text-white ml-0.5"></i></div>
             </div>
@@ -208,10 +210,11 @@ import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit'
           
           <!-- Image/Video Container -->
           <div class="h-48 relative bg-gray-100 w-full overflow-hidden cursor-pointer" (click)="openEditModal(a)">
-            <img *ngIf="a.typeMedia === 'PHOTOS' && getFirstMedia(a)" [src]="getFirstMedia(a)" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.style.display='none'" />
-            <img *ngIf="a.typeMedia === 'VIDEOS' && getFirstMedia(a)" [src]="getVideoThumbnail(getFirstMedia(a))" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.style.display='none'" />
-            
-            <div *ngIf="!getFirstMedia(a)" class="w-full h-full flex items-center justify-center">
+            <!-- Vignette : 1re photo, sinon image tirée de la 1re vidéo -->
+            <img *ngIf="mCover(a)" [src]="mCover(a)" alt="" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.style.display='none'" />
+            <video *ngIf="!mCover(a) && mVideo(a)" [src]="mVideo(a)" muted playsinline preload="metadata" aria-hidden="true" tabindex="-1" class="w-full h-full object-cover pointer-events-none"></video>
+
+            <div *ngIf="!mCover(a) && !mVideo(a)" class="w-full h-full flex items-center justify-center">
                <i class="fa-solid fa-image text-3xl text-gray-300"></i>
             </div>
             
@@ -283,12 +286,12 @@ import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit'
                 <td class="p-4 pl-2 py-4">
                   <div class="flex items-center gap-3">
                     <div class="w-14 h-10 rounded-lg overflow-hidden bg-gray-100 shrink-0 relative cursor-pointer" (click)="openEditModal(a)">
-                       <img *ngIf="a.typeMedia === 'PHOTOS' && getFirstMedia(a)" [src]="getFirstMedia(a)" class="w-full h-full object-cover" onerror="this.style.display='none'"/>
-                       <img *ngIf="a.typeMedia === 'VIDEOS' && getFirstMedia(a)" [src]="getVideoThumbnail(getFirstMedia(a))" class="w-full h-full object-cover" onerror="this.style.display='none'"/>
+                       <img *ngIf="mCover(a)" [src]="mCover(a)" alt="" loading="lazy" class="w-full h-full object-cover" onerror="this.style.display='none'"/>
+                       <video *ngIf="!mCover(a) && mVideo(a)" [src]="mVideo(a)" muted playsinline preload="metadata" aria-hidden="true" tabindex="-1" class="w-full h-full object-cover pointer-events-none"></video>
                        <div *ngIf="a.typeMedia === 'VIDEOS'" class="absolute inset-0 flex items-center justify-center bg-black/10">
                           <i class="fa-solid fa-play text-white text-xs opacity-80 shadow-sm"></i>
                        </div>
-                       <div *ngIf="!getFirstMedia(a)" class="w-full h-full flex items-center justify-center">
+                       <div *ngIf="!mCover(a) && !mVideo(a)" class="w-full h-full flex items-center justify-center">
                           <i class="fa-solid fa-image text-gray-300"></i>
                        </div>
                     </div>
@@ -751,11 +754,13 @@ constructor(private adminData: AdminDataService, public rbac: RbacService, priva
 
   /** Image de couverture (photo, ou vignette de la vidéo). */
   mCover(a: any): string | null {
-    const first = this.getFirstMedia(a);
-    if (!first) return null;
-    if (a.typeMedia !== 'VIDEOS') return first;
-    const thumb = this.getVideoThumbnail(first);
-    return thumb && thumb !== first ? thumb : null; // pas de vignette possible : icône à la place
+    // 1re PHOTO (même pour une activité marquée « Vidéo »), sinon miniature YouTube
+    return mediaCover(a?.mediaUrl);
+  }
+
+  /** Sans photo : la vidéo dont le navigateur affiche une image (comme YouTube). */
+  mVideo(a: any): string | null {
+    return mediaPreviewVideo(a?.mediaUrl);
   }
 
   mStatutClass(statut: string): string {
@@ -781,9 +786,8 @@ constructor(private adminData: AdminDataService, public rbac: RbacService, priva
   }
 
   getVideoThumbnail(url: string | null): string | null {
-    if (!url) return null;
-    // Cloudinary: replace video extension with .jpg to get a thumbnail
-    return url.replace(/\.(mp4|webm|mov|avi)($|\?)/i, '.jpg$2');
+    // Photo telle quelle ; vidéo Cloudinary / YouTube → image tirée de la vidéo
+    return mediaThumbnail(url);
   }
 
   playVideo(a: any) {
