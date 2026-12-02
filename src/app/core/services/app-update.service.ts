@@ -59,15 +59,19 @@ export class AppUpdateService {
     return /Loading chunk|ChunkLoadError|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(msg);
   }
 
-  /** Chargement complet de l'URL, sans boucle si le problème persiste (1 fois / 15 s par URL). */
+  /**
+   * Chargement complet de l'URL, au plus UNE fois toutes les 30 s (toutes pages confondues) :
+   * pendant un déploiement les fichiers changent plusieurs fois de suite, et un garde-fou par page
+   * laissait la page se recharger en boucle (requêtes coupées, chargement sans fin).
+   */
   private hardNavigate(url: string): void {
+    const key = 'jamm_reload_guard';
     try {
-      const key = 'jamm_reload_guard';
-      const last = JSON.parse(sessionStorage.getItem(key) || 'null');
-      if (last && last.url === url && Date.now() - last.at < 15_000) return;
-      sessionStorage.setItem(key, JSON.stringify({ url, at: Date.now() }));
+      const last = Number(sessionStorage.getItem(key) || 0);
+      if (Date.now() - last < 30_000) return;
+      sessionStorage.setItem(key, String(Date.now()));
     } catch {
-      /* sessionStorage indisponible : on recharge quand même */
+      return; // pas de mémoire de session : on ne recharge pas (évite toute boucle)
     }
     window.location.assign(url);
   }
