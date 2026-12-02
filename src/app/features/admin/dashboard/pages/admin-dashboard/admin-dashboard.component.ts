@@ -1,3 +1,4 @@
+import { mediaCover, mediaPreviewVideo } from '../../../../../shared/utils/media-thumbnail';
 import { ChangeDetectorRef, Component, HostListener, OnInit } from '@angular/core';
 import { CommonModule, registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
@@ -149,14 +150,22 @@ export class AdminDashboardComponent implements OnInit {
 
   onChartPeriodChange() { this.buildChart(); }
 
-  /** Première image exploitable d'une activité (les vidéos n'ont pas de vignette). */
+  /**
+   * Vignette d'une activité : 1re PHOTO (même pour une activité marquée « Vidéo »),
+   * sinon miniature YouTube (règle commune : shared/utils/media-thumbnail).
+   */
   activityImage(a: any): string | null {
-    if (!a?.mediaUrl || a?.typeMedia === 'VIDEOS' || this.brokenImages.has(a)) return null;
-    let first = String(a.mediaUrl).split(',')[0].trim();
-    if (!first || /\.(mp4|webm|mov|avi)(\?|$)/i.test(first) || first.includes('/video/upload')) return null;
+    if (!a?.mediaUrl || this.brokenImages.has(a)) return null;
+    let cover = mediaCover(a.mediaUrl);
+    if (!cover) return null;
     // Chemin relatif (ex. « assets/… ») : le rendre absolu pour qu'il ne dépende pas de l'URL de la page
-    if (!/^(https?:|data:|\/)/i.test(first)) first = '/' + first;
-    return first;
+    if (!/^(https?:|data:|\/)/i.test(cover)) cover = '/' + cover;
+    return cover;
+  }
+
+  /** Sans photo : la vidéo dont le navigateur affiche une image (comme YouTube). */
+  activityVideo(a: any): string | null {
+    return mediaPreviewVideo(a?.mediaUrl);
   }
 
   categoryClass(cat: string): string {

@@ -89,7 +89,11 @@
         <a *ngFor="let a of recentActivities" routerLink="/admin/activites" class="flex gap-3 md:gap-4 items-start py-3 first:pt-0 group">
           <div class="w-24 h-16 md:w-[100px] rounded-xl overflow-hidden shrink-0 bg-[#e6f3eb] flex items-center justify-center">
             <img *ngIf="activityImage(a) as img; else noImg" [src]="img" alt="" loading="lazy" (error)="onImageError(a)" class="w-full h-full object-cover group-hover:scale-105 transition-transform">
-            <ng-template #noImg><i class="fa-regular fa-calendar text-[#008d36] text-xl"></i></ng-template>
+            <ng-template #noImg>
+              <!-- Sans photo : une image de la vidéo, affichée par le navigateur (comme YouTube) -->
+              <video *ngIf="activityVideo(a) as v; else noMedia" [src]="v" muted playsinline preload="metadata" aria-hidden="true" tabindex="-1" class="w-full h-full object-cover pointer-events-none"></video>
+              <ng-template #noMedia><i class="fa-regular fa-calendar text-[#008d36] text-xl"></i></ng-template>
+            </ng-template>
           </div>
           <div class="flex-1 min-w-0">
             <h4 class="text-[14px] font-bold text-gray-800 leading-snug break-words line-clamp-3" [title]="a.titre">{{ a.titre }}</h4>
