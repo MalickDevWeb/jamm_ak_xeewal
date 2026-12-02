@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnInit } from '@angular/core';
 import { CommonModule, registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import { FormsModule } from '@angular/forms';
@@ -60,7 +60,9 @@ export class AdminDashboardComponent implements OnInit {
   quartierStats: { name: string; count: number; percent: number; color: string }[] = [];
   quartierGradient = 'conic-gradient(#e5e7eb 0% 100%)';
 
-  constructor(private adminData: AdminDataService) {}
+  // Les composants parents (application, mise en page admin) sont en OnPush : sans markForCheck(),
+  // une réponse arrivée « tard » (ex. après « Réessayer ») ne serait jamais affichée.
+  constructor(private adminData: AdminDataService, private cdr: ChangeDetectorRef) {}
 
   get totalAdherents(): number { return this.stats[0].total; }
   get objectivePercent(): number {
@@ -78,32 +80,71 @@ export class AdminDashboardComponent implements OnInit {
 
   onImageError(activity: any) { this.brokenImages.add(activity); }
 
+  /** Erreur de chargement par source (affichée au lieu d'un « 0 » trompeur). */
+  errors: Record<string, string> = {};
+
   ngOnInit() {
     this.onResize();
-    this.adminData.getAdherents().subscribe({
-      next: (res: any) => {
-        const list: any[] = res?.data || [];
-        this.adherents = list;
-        this.setStat('adherents', list, 'createdAt');
-        this.recentAdherents = [...list].sort((a, b) => this.time(b.createdAt) - this.time(a.createdAt)).slice(0, 3);
-        this.buildChart();
-        this.buildQuartiers();
-      },
-      error: () => this.loaded['adherents'] = true,
+    this.loadAll();
+  }
+
+  /** (Re)charge toutes les données réelles ; chaque source gère sa propre erreur. */
+  loadAll(force = false) {
+    if (force) ['adherents', 'idees', 'activites', 'messages', 'sondages'].forEach((k) => this.adminData.invalidate(k));
+    this.errors = {};
+    this.loaded = {};
+    this.load('adherents', this.adminData.getAdherents(force), (list) => {
+      this.adherents = list;
+      this.setStat('adherents', list, 'createdAt');
+      this.recentAdherents = [...list].sort((a, b) => this.time(b.createdAt) - this.time(a.createdAt)).slice(0, 3);
+      this.buildChart();
+      this.buildQuartiers();
     });
-    this.adminData.getIdees().subscribe({ next: (res: any) => this.setStat('idees', res?.data || [], 'createdAt'), error: () => this.loaded['idees'] = true });
-    this.adminData.getActivites().subscribe({
-      next: (res: any) => {
-        const list: any[] = res?.data || [];
-        this.setStat('activites', list, 'createdAt');
-        this.recentActivities = [...list]
-          .sort((a, b) => this.time(b.date || b.createdAt) - this.time(a.date || a.createdAt))
-          .slice(0, 3);
-      },
-      error: () => this.loaded['activites'] = true,
+    this.load('idees', this.adminData.getIdees(), (list) => this.setStat('idees', list, 'createdAt'));
+    this.load('activites', this.adminData.getActivites(), (list) => {
+      this.setStat('activites', list, 'createdAt');
+      this.recentActivities = [...list]
+        .sort((a, b) => this.time(b.date || b.createdAt) - this.time(a.date || a.createdAt))
+        .slice(0, 3);
     });
-    this.adminData.getMessages().subscribe({ next: (res: any) => this.setStat('messages', res?.data || [], 'createdAt'), error: () => this.loaded['messages'] = true });
-    this.adminData.getSondages().subscribe({ next: (res: any) => this.setStat('sondages', res?.data || [], 'createdAt'), error: () => this.loaded['sondages'] = true });
+    this.load('messages', this.adminData.getMessages(), (list) => this.setStat('messages', list, 'createdAt'));
+    this.load('sondages', this.adminData.getSondages(), (list) => this.setStat('sondages', list, 'createdAt'));
+  }
+
+  private load(key: string, source: any, onData: (list: any[]) => void) {
+    source.subscribe({
+      next: (res: any) => {
+        if (res && res.success === false) {
+          this.fail(key, res.message || 'Réponse refusée par le serveur');
+          return;
+        }
+        const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+        onData(list);
+        this.loaded[key] = true;
+        this.cdr.markForCheck();
+      },
+      error: (err: any) => this.fail(key, this.describeError(err)),
+    });
+  }
+
+  private fail(key: string, message: string) {
+    this.errors[key] = message;
+    this.loaded[key] = true;
+    this.cdr.markForCheck();
+  }
+
+  private describeError(err: any): string {
+    const msg = err?.error?.message;
+    if (err?.status === 0) return 'Serveur injoignable (connexion internet ?)';
+    if (err?.status === 401) return 'Session expirée : reconnectez-vous';
+    if (err?.status === 403) return msg || "Accès refusé par le serveur (droits du compte ou version du serveur)";
+    if (err?.status === 404) return 'Service introuvable sur le serveur (version du serveur à mettre à jour ?)';
+    return msg || `Erreur du serveur (${err?.status || '?'})`;
+  }
+
+  hasError(key: string): boolean { return !!this.errors[key]; }
+  sourceLabel(key: string): string {
+    return ({ adherents: 'Adhérents', idees: 'Idées', activites: 'Activités', messages: 'Messages', sondages: 'Sondages' } as Record<string, string>)[key] || key;
   }
 
   onChartPeriodChange() { this.buildChart(); }

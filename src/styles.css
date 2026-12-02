@@ -149,3 +149,28 @@
 }
 .chip-scroller::-webkit-scrollbar { display: none; } /* Chrome, Safari, Android */
 .chip-scroller > * { scroll-snap-align: start; flex-shrink: 0; }
+
+/* ===== Fenêtres modales : jamais plus hautes que l'écran =====
+   Filet de sécurité pour toutes les fenêtres « superposées » (fond fixe plein écran + panneau blanc arrondi) :
+   si le contenu est plus long que l'écran, il défile DANS la fenêtre au lieu d'être coupé en haut et en bas
+   (le centrage vertical rendait le haut inatteignable). */
+.fixed.inset-0 > .bg-white.rounded-3xl,
+.fixed.inset-0 > .bg-white.rounded-2xl,
+.fixed.inset-0 > .bg-white.rounded-xl {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ===== Dates impossibles (31/11, 30/02…) signalées par DateInputGuardService ===== */
+input.jx-date-invalid {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 1px #ef4444 !important;
+  background-color: #fef2f2 !important;
+}
+.jx-date-error {
+  margin-top: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #dc2626;
+}

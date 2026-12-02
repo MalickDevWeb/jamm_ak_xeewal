@@ -180,6 +180,8 @@ export class AdminOptionsComponent implements OnInit {
     { id: 'quartier', label: 'Quartiers', icon: 'fa-solid fa-location-dot' },
     { id: 'categorie_besoin', label: 'Catégories de Besoins', icon: 'fa-solid fa-hand-holding-heart' },
     { id: 'categorie_idee', label: 'Pôles pour Idées', icon: 'fa-solid fa-lightbulb' },
+    { id: 'categorie_activite', label: "Catégories d'Activités", icon: 'fa-solid fa-camera-retro' },
+    { id: 'categorie_evenement', label: "Catégories d'Événements", icon: 'fa-solid fa-calendar-days' },
     { id: 'centres_vote', label: 'Centres de Vote', icon: 'fa-solid fa-building-flag' }
   ];
 
@@ -285,7 +287,12 @@ export class AdminOptionsComponent implements OnInit {
     this.isSaving = true;
     
     // Générer une value (slug) à partir du label
-    const value = this.newOption.label.trim().toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_]+/g, '-');
+    // Catégories d'activités / d'événements : la valeur enregistrée est affichée telle quelle
+    // sur le site (accents compris) ; les autres listes gardent un identifiant simplifié
+    const label = this.newOption.label.replace(/\s+/g, ' ').trim();
+    const value = ['categorie_activite', 'categorie_evenement'].includes(this.selectedType)
+      ? label
+      : label.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_]+/g, '-');
 
     const data = {
       type: this.selectedType,
