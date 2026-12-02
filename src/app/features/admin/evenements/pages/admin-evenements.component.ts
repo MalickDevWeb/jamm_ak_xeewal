@@ -179,7 +179,7 @@ import { environment } from '../../../../../environments/environment';
             <button (click)="submitForm()" [disabled]="isSubmitting || !formData.titre || !formData.date" class="px-6 py-2.5 text-sm font-bold text-white bg-gradient-to-r from-[#022c16] to-[#034256] hover:opacity-95 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
               <i *ngIf="isSubmitting" class="fa-solid fa-circle-notch fa-spin text-sm"></i>
               <i *ngIf="!isSubmitting" class="fa-solid" [class.fa-check]="isEditing" [class.fa-plus]="!isEditing"></i>
-              <span>{{ isEditing ? 'Enregistrer' : 'Créer l\'événement' }}</span>
+              <span>{{ isEditing ? 'Enregistrer' : 'Créer l\\'événement' }}</span>
             </button>
           </div>
         </div>
