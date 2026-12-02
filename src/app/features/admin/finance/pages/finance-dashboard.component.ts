@@ -3,16 +3,36 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { FinanceDashboardService, FinancialDashboardData } from '../../../../core/services/finance-dashboard.service';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-finance-dashboard',
   standalone: true,
-  imports: [CommonModule, HasPermissionDirective, RouterLink],
+  imports: [CommonModule, HasPermissionDirective, RouterLink, ...MOBILE_KIT],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6 animate-fade-in-up">
-      <!-- Header -->
-      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+      <!-- ===== Téléphone : bannière, chiffres clés, boutons ===== -->
+      <div class="md:hidden">
+        <app-m-hero icon="fa-chart-pie" title="Tableau de bord financier" subtitle="Vue d'ensemble des comptes, cotisations et mouvements récents" [loading]="isLoading" (refresh)="loadDashboard()"></app-m-hero>
+        <div class="m-stats" *ngIf="data && !isLoading && !error">
+          <app-m-stat icon="fa-solid fa-hand-holding-dollar" tone="amber" [value]="data.pending.manualPayments" label="Paiements à confirmer"></app-m-stat>
+          <app-m-stat icon="fa-solid fa-file-invoice-dollar" tone="orange" [value]="data.pending.expenses" label="Dépenses à valider"></app-m-stat>
+          <app-m-stat icon="fa-solid fa-wallet" tone="blue" [value]="data.accounts.length" label="Comptes actifs"></app-m-stat>
+          <app-m-stat icon="fa-solid fa-clock-rotate-left" tone="violet" [value]="data.recentMovements.length" label="Mouvements récents"></app-m-stat>
+          <app-m-stat icon="fa-solid fa-arrow-trend-up" tone="green" [value]="formatCurrency(data.totalCredit)" [label]="'Total encaissé (historique) · Ce mois : +' + formatCurrency(data.monthly.credit)" [wide]="true"></app-m-stat>
+          <app-m-stat icon="fa-solid fa-arrow-trend-down" tone="red" [value]="formatCurrency(data.totalDebit)" [label]="'Total dépenses (historique) · Ce mois : -' + formatCurrency(data.monthly.debit)" [wide]="true"></app-m-stat>
+          <app-m-stat icon="fa-solid fa-wallet" tone="teal" [value]="formatCurrency(data.globalBalance)" label="Solde global réel (solde cumulé)" [wide]="true"></app-m-stat>
+          <app-m-stat icon="fa-solid fa-hourglass-half" tone="orange" [value]="formatCurrency(data.projectedBalance)" label="Solde projeté · Après paiement des dépenses validées" [wide]="true"></app-m-stat>
+        </div>
+        <button *appHasPermission="'finance.payments.create'" routerLink="/admin/finance/manual-payments" class="m-cta"><i class="fa-solid fa-plus"></i> Nouveau Paiement</button>
+        <button *appHasPermission="'finance.expenses.create'" routerLink="/admin/finance/expenses" class="w-full py-3 mb-3 bg-white border border-gray-200 text-[#022c16] rounded-full text-[14px] font-bold flex items-center justify-center gap-2">
+          <i class="fa-solid fa-file-invoice-dollar text-[#008d36]"></i> Saisir une dépense
+        </button>
+      </div>
+
+      <!-- Header (tablette et ordinateur) -->
+      <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
         <div class="flex items-center gap-4 min-w-0">
           <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
             <i class="fa-solid fa-chart-pie text-[#008d36] text-2xl"></i>
@@ -48,7 +68,7 @@ import { FinanceDashboardService, FinancialDashboardData } from '../../../../cor
 
       <ng-container *ngIf="!isLoading && !error && data">
         <!-- Statistiques Principales -->
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div class="hidden md:grid grid-cols-1 md:grid-cols-4 gap-6">
           
           <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-center relative overflow-hidden group">
             <div class="absolute right-0 top-0 w-24 h-24 bg-green-100 opacity-20 rounded-full -mr-10 -mt-10 transition-transform group-hover:scale-150 duration-500"></div>
@@ -102,8 +122,8 @@ import { FinanceDashboardService, FinancialDashboardData } from '../../../../cor
               <div *ngIf="data.accounts.length === 0" class="text-center text-gray-500 text-sm py-4">
                 Aucun compte actif
               </div>
-              <div *ngFor="let acc of data.accounts" class="flex items-center justify-between p-3 rounded-xl hover:bg-gray-50 transition-colors border border-transparent hover:border-gray-100">
-                <div class="flex items-center gap-3">
+              <div *ngFor="let acc of data.accounts" class="flex items-center justify-between gap-3 p-3 rounded-xl hover:bg-gray-50 transition-colors border border-transparent hover:border-gray-100">
+                <div class="flex items-center gap-3 min-w-0">
                   <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" 
                        [ngClass]="{
                          'bg-blue-50 text-blue-600': acc.type === 'WAVE',
@@ -121,13 +141,13 @@ import { FinanceDashboardService, FinancialDashboardData } from '../../../../cor
                          'fa-wallet': acc.type === 'AUTRE'
                        }"></i>
                   </div>
-                  <div>
-                    <p class="text-sm font-bold text-gray-900">{{ acc.name }}</p>
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-gray-900 break-words">{{ acc.name }}</p>
                     <p class="text-[11px] text-gray-500 font-medium">{{ acc.type }}</p>
                   </div>
                 </div>
-                <div class="text-right">
-                  <p class="text-sm font-bold text-[#022c16]">{{ formatCurrency(acc.balance) }}</p>
+                <div class="text-right shrink-0">
+                  <p class="text-sm font-bold text-[#022c16] whitespace-nowrap">{{ formatCurrency(acc.balance) }}</p>
                 </div>
               </div>
             </div>
@@ -135,9 +155,9 @@ import { FinanceDashboardService, FinancialDashboardData } from '../../../../cor
 
           <!-- Actions en attente -->
           <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden lg:col-span-2">
-            <div class="p-5 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
+            <div class="p-5 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center gap-2">
               <h3 class="text-base font-bold text-gray-900">Actions en attente</h3>
-              <span class="px-2.5 py-1 bg-yellow-100 text-yellow-800 text-xs font-bold rounded-full">
+              <span class="shrink-0 px-2.5 py-1 bg-yellow-100 text-yellow-800 text-xs font-bold rounded-full">
                 {{ data.pending.manualPayments + data.pending.expenses }} action(s)
               </span>
             </div>
@@ -177,13 +197,13 @@ import { FinanceDashboardService, FinancialDashboardData } from '../../../../cor
 
         <!-- Derniers mouvements (Feed) -->
         <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-          <div class="p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+          <div class="p-5 border-b border-gray-100 flex justify-between items-center gap-2 bg-gray-50/50">
             <h3 class="text-base font-bold text-gray-900">Mouvements récents</h3>
-            <button routerLink="/admin/finance/movements" class="text-sm text-[#022c16] font-bold hover:underline">Voir tout le journal</button>
+            <button routerLink="/admin/finance/movements" class="shrink-0 text-sm text-[#022c16] font-bold hover:underline">Voir tout le journal</button>
           </div>
           
           <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
+            <table class="w-full text-left text-sm whitespace-nowrap md:whitespace-normal">
               <thead class="bg-white text-gray-400 text-[11px] uppercase tracking-wider border-b border-gray-100">
                 <tr>
                   <th class="px-6 py-4 font-bold">Date</th>

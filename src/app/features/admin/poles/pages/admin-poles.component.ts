@@ -7,16 +7,34 @@ import { RbacService } from '../../../../core/services/rbac.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 import { PublicVisibilityComponent } from '../../../../shared/components/public-visibility/public-visibility.component';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-poles',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, ConfirmDialogComponent, PublicVisibilityComponent],
+  imports: [CommonModule, FormsModule, ConfirmDialogComponent, PublicVisibilityComponent, ...MOBILE_KIT],
   template: `
     <div class="animate-fade-in-up max-w-[1200px] mx-auto">
-      <!-- Header -->
-      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+      <!-- ===== Téléphone : présentation de la page Adhérents ===== -->
+      <app-m-hero icon="fa-layer-group" title="Pôles d'Action" subtitle="Gérez les pôles et leurs objectifs" [loading]="isLoading()" (refresh)="refreshPoles()"></app-m-hero>
+      <div class="m-stats">
+        <app-m-stat icon="fa-solid fa-layer-group" [value]="poles().length" label="Total pôles"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-circle-check" tone="teal" [value]="mStats.publies" label="Publiés"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-pen" tone="orange" [value]="mStats.brouillons" label="Brouillons"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-bullseye" tone="violet" [value]="mStats.objectifs" label="Objectifs"></app-m-stat>
+      </div>
+      <button *ngIf="rbac.hasPermission('poles.create')" (click)="openCreateModal()" class="m-cta"><i class="fa-solid fa-plus"></i> Nouveau pôle</button>
+      <app-m-search [(value)]="mSearch" placeholder="Rechercher un pôle..."></app-m-search>
+      <div class="m-chips chip-scroller">
+        <app-m-chip [primary]="true" icon="fa-solid fa-table-cells-large" label="Tous" allLabel="Tous les statuts" [options]="mStatutOptions" [(value)]="mFilterStatut"></app-m-chip>
+        <button *ngIf="mSearch || mFilterStatut" (click)="mResetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+          <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+        </button>
+      </div>
+
+      <!-- Header (tablette et ordinateur) -->
+      <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
         <div class="flex items-center gap-4 min-w-0">
           <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
             <i class="fa-solid fa-layer-group text-[#008d36] text-2xl"></i>
@@ -57,7 +75,44 @@ import { PublicVisibilityComponent } from '../../../../shared/components/public-
         </button>
       </div>
 
-      <div *ngIf="!isLoading() && poles().length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <!-- Liste en cartes : téléphone -->
+      <div *ngIf="!isLoading() && poles().length > 0" class="m-list mb-8">
+        <app-m-card *ngFor="let pole of mFilteredPoles" [title]="pole.titre" [icon]="pole.icone || 'fa-solid fa-layer-group'"
+          [badge]="pole.statut === 'PUBLIE' ? 'Publié' : 'Brouillon'" [badgeClass]="mStatutClass(pole.statut)" (tap)="openSheet(pole)">
+          <p *ngIf="pole.description"><i class="fa-solid fa-align-left"></i><span>{{ pole.description }}</span></p>
+          <p><i class="fa-solid fa-bullseye"></i><span>{{ getObjectifsArray(pole.objectifs).length }} objectif(s)</span></p>
+          <p *ngIf="getObjectifsArray(pole.objectifs).length"><i class="fa-solid fa-check"></i><span>{{ getObjectifsArray(pole.objectifs)[0] }}</span></p>
+        </app-m-card>
+        <div *ngIf="mFilteredPoles.length === 0" class="m-empty">Aucun pôle ne correspond à ces filtres</div>
+      </div>
+
+      <!-- Fiche d'actions : téléphone -->
+      <app-m-sheet [open]="!!sheet" [label]="'Actions pour ' + (sheet?.titre || '')" (closed)="closeSheet()">
+        <ng-container *ngIf="sheet">
+          <div class="m-sheet-head">
+            <div class="m-sheet-avatar"><i [class]="sheet.icone || 'fa-solid fa-layer-group'"></i></div>
+            <p class="m-sheet-title flex-1 min-w-0">{{ sheet.titre }}</p>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="mStatutClass(sheet.statut)">{{ sheet.statut === 'PUBLIE' ? 'Publié' : 'Brouillon' }}</span>
+          </div>
+          <div class="m-sheet-info">
+            <p *ngIf="sheet.description" class="text-gray-700 whitespace-pre-line">{{ sheet.description }}</p>
+            <p><i class="fa-solid fa-bullseye"></i>{{ getObjectifsArray(sheet.objectifs).length }} objectif(s)</p>
+            <p *ngFor="let obj of getObjectifsArray(sheet.objectifs)"><i class="fa-solid fa-check text-[#008d36]"></i>{{ obj }}</p>
+          </div>
+          <div class="m-actions">
+            <button *ngIf="rbac.hasPermission('poles.update')" (click)="sheetAction('edit')" class="m-btn-primary"><i class="fa-solid fa-pen"></i> Modifier</button>
+            <div class="m-actions-2">
+              <button *ngIf="rbac.hasPermission('poles.update')" (click)="sheetAction('toggle')" [ngClass]="sheet.statut === 'PUBLIE' ? 'm-btn-amber' : 'm-btn-soft'">
+                <i class="fa-solid" [ngClass]="sheet.statut === 'PUBLIE' ? 'fa-pen' : 'fa-check-circle'"></i> {{ sheet.statut === 'PUBLIE' ? 'Mettre en brouillon' : 'Publier' }}
+              </button>
+              <button *ngIf="rbac.hasPermission('poles.delete')" (click)="sheetAction('delete')" class="m-btn-danger"><i class="fa-solid fa-trash text-sm"></i> Supprimer</button>
+            </div>
+          </div>
+        </ng-container>
+      </app-m-sheet>
+
+      <!-- Grille : tablette et ordinateur -->
+      <div *ngIf="!isLoading() && poles().length > 0" class="hidden md:grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <div *ngFor="let pole of poles()" class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col group hover:shadow-lg transition-all duration-300">
           <div class="p-5 flex-1 flex flex-col">
             <div class="flex items-center justify-between mb-3">
@@ -234,6 +289,54 @@ export class AdminPolesComponent implements OnInit {
       },
       error: () => this.isLoading.set(false)
     });
+  }
+
+  /** Actualiser (téléphone) : vide le cache avant de recharger. */
+  refreshPoles() {
+    this.adminData.invalidate('poles');
+    this.loadPoles();
+  }
+
+  // === Téléphone : recherche, filtre, statistiques, fiche d'actions ===
+  mSearch = '';
+  mFilterStatut = '';
+  sheet: any = null;
+  readonly mStatutOptions = [
+    { value: 'PUBLIE', label: 'Publié' },
+    { value: 'BROUILLON', label: 'Brouillon' },
+  ];
+
+  get mFilteredPoles(): any[] {
+    const q = this.mSearch.trim().toLowerCase();
+    return this.poles().filter((p: any) =>
+      (!this.mFilterStatut || (this.mFilterStatut === 'PUBLIE' ? p.statut === 'PUBLIE' : p.statut !== 'PUBLIE')) &&
+      (!q || [p.titre, p.description, ...this.getObjectifsArray(p.objectifs)].some((v) => String(v || '').toLowerCase().includes(q))));
+  }
+
+  get mStats() {
+    const list = this.poles();
+    const publies = list.filter((p: any) => p.statut === 'PUBLIE').length;
+    return {
+      publies,
+      brouillons: list.length - publies,
+      objectifs: list.reduce((n: number, p: any) => n + this.getObjectifsArray(p.objectifs).length, 0),
+    };
+  }
+
+  mStatutClass(statut: string): string {
+    return statut === 'PUBLIE' ? 'bg-[#e6f3eb] text-[#008d36]' : 'bg-orange-100 text-orange-600';
+  }
+
+  mResetFilters() { this.mSearch = ''; this.mFilterStatut = ''; this.cdr.markForCheck(); }
+  openSheet(pole: any) { this.sheet = pole; this.cdr.markForCheck(); }
+  closeSheet() { this.sheet = null; this.cdr.markForCheck(); }
+  sheetAction(type: 'edit' | 'toggle' | 'delete') {
+    const pole = this.sheet;
+    this.closeSheet();
+    if (!pole) return;
+    if (type === 'edit') this.openEditModal(pole);
+    else if (type === 'toggle') this.toggleStatus(pole);
+    else this.deletePole(pole.id);
   }
 
   getObjectifsArray(objectifs: any): string[] {

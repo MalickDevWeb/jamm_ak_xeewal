@@ -7,12 +7,13 @@ import { Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminDataService } from '../../../../core/services/admin-data.service';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-commissions',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, AlertPopupComponent, ConfirmDialogComponent, BulkActionsBarComponent],
+  imports: [CommonModule, FormsModule, AlertPopupComponent, ConfirmDialogComponent, BulkActionsBarComponent, ...MOBILE_KIT],
   template: `
   <div class="animate-fade-in-up max-w-[1600px] mx-auto">
 
@@ -45,8 +46,27 @@ import { AdminDataService } from '../../../../core/services/admin-data.service';
       (clear)="clearSelection()">
     </app-bulk-actions-bar>
 
-<!-- Header -->
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+<!-- ===== Téléphone : présentation de la page Adhérents ===== -->
+    <app-m-hero icon="fa-users-gear" title="Commissions" subtitle="Les commissions thématiques du mouvement" [loading]="isLoading" (refresh)="refreshData(true)"></app-m-hero>
+    <div class="m-stats">
+      <app-m-stat icon="fa-solid fa-users-gear" [value]="total" label="Total commissions"></app-m-stat>
+      <app-m-stat icon="fa-regular fa-circle-check" tone="blue" [value]="mStats.actives" label="Actives"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-pause" tone="amber" [value]="mStats.inactives" label="Non actives"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-users" tone="violet" [value]="mStats.membres" label="Membres"></app-m-stat>
+      <app-m-stat icon="fa-regular fa-calendar-check" tone="teal" [value]="mStats.reunions" label="Réunions tenues" [extra]="mStats.sansResponsable + ' sans responsable'" [wide]="true"></app-m-stat>
+    </div>
+    <button (click)="action('Nouvelle commission')" class="m-cta"><i class="fa-solid fa-plus"></i> Nouvelle commission</button>
+    <app-m-search [(value)]="searchTerm" placeholder="Rechercher une commission..."></app-m-search>
+    <div class="m-chips chip-scroller">
+      <app-m-chip [primary]="true" icon="fa-solid fa-table-cells-large" label="Tous" allLabel="Tous les statuts" [options]="statutOptions" [(value)]="filterStatut"></app-m-chip>
+      <app-m-chip icon="fa-solid fa-user-tie" label="Responsable" allLabel="Tous" [options]="responsableOptions" [(value)]="filterResponsable"></app-m-chip>
+      <button *ngIf="searchTerm || filterStatut || filterResponsable" (click)="resetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+        <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+      </button>
+    </div>
+
+<!-- Header (tablette et ordinateur) -->
+    <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
       <div class="flex items-center gap-4">
         <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
           <i class="fa-solid fa-users-gear text-[#008d36] text-2xl"></i>
@@ -85,8 +105,45 @@ import { AdminDataService } from '../../../../core/services/admin-data.service';
       <span class="text-sm font-semibold text-gray-600">Sélectionner tout ({{ commissions.length }})</span>
     </div>
 
-    <!-- Cards Grid -->
-    <div *ngIf="!isLoading && commissions.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-8">
+    <!-- Liste en cartes : téléphone -->
+    <div *ngIf="!isLoading && commissions.length > 0" class="m-list mb-8">
+      <app-m-card *ngFor="let c of filteredCommissions" [title]="c.nom"
+        [badge]="statutLabel(c.statut)" [badgeClass]="statutClass(c.statut)" [selected]="isSelected(c.id)" (tap)="openSheet(c)">
+        <p><i class="fa-solid fa-user-tie"></i><span>{{ c.responsable || 'Non assigné' }}</span></p>
+        <p><i class="fa-solid fa-users"></i><span>{{ c.membresCount || 0 }} membre(s) · {{ c.reunions || 0 }} réunion(s)</span></p>
+        <p><i class="fa-solid fa-diagram-project"></i><span>{{ c.dernierProjet || 'Aucun projet' }}</span></p>
+      </app-m-card>
+      <div *ngIf="filteredCommissions.length === 0" class="m-empty">Aucune commission ne correspond à ces filtres</div>
+    </div>
+
+    <!-- Fiche d'actions : téléphone -->
+    <app-m-sheet [open]="!!sheet" [label]="'Actions pour ' + (sheet?.nom || '')" (closed)="closeSheet()">
+      <ng-container *ngIf="sheet">
+        <div class="m-sheet-head">
+          <div class="m-sheet-avatar">{{ (sheet.nom || '?').charAt(0) }}</div>
+          <p class="m-sheet-title flex-1 min-w-0">{{ sheet.nom }}</p>
+          <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="statutClass(sheet.statut)">{{ statutLabel(sheet.statut) }}</span>
+        </div>
+        <div class="m-sheet-info">
+          <p><i class="fa-solid fa-user-tie"></i>Responsable : {{ sheet.responsable || 'Non assigné' }}</p>
+          <p><i class="fa-solid fa-users"></i>{{ sheet.membresCount || 0 }} membre(s)</p>
+          <p><i class="fa-regular fa-calendar-check"></i>{{ sheet.reunions || 0 }} réunion(s)</p>
+          <p><i class="fa-solid fa-diagram-project"></i>Dernier projet : {{ sheet.dernierProjet || '-' }}</p>
+          <p *ngIf="sheet.createdAt"><i class="fa-regular fa-calendar"></i>Créée le {{ sheet.createdAt | date:'dd/MM/yyyy' }}</p>
+        </div>
+        <div class="m-actions">
+          <button (click)="sheetAction('Voir détails')" class="m-btn-primary"><i class="fa-solid fa-eye"></i> Détails</button>
+          <div class="m-actions-2">
+            <button (click)="sheetAction('Éditer')" class="m-btn-gray"><i class="fa-solid fa-pen text-sm"></i> Modifier</button>
+            <button (click)="sheetAction('Sélectionner')" class="m-btn-gray"><i class="fa-regular fa-square-check text-sm"></i> {{ isSelected(sheet.id) ? 'Désélectionner' : 'Sélectionner' }}</button>
+            <button (click)="sheetAction('Supprimer')" class="m-btn-danger col-span-2"><i class="fa-solid fa-trash text-sm"></i> Supprimer</button>
+          </div>
+        </div>
+      </ng-container>
+    </app-m-sheet>
+
+    <!-- Cards Grid : tablette et ordinateur -->
+    <div *ngIf="!isLoading && commissions.length > 0" class="hidden md:grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-8">
       <div *ngFor="let c of commissions" 
            class="relative bg-white rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.04)] border-y border-r border-y-gray-100 border-r-gray-100 p-5 group hover:shadow-lg transition-all border-l-[6px]"
            [class.bg-red-50]="isSelected(c.id)"
@@ -289,11 +346,68 @@ export class AdmincommissionsComponent implements OnInit, OnDestroy {
 
   ngOnInit() { this.refreshData(); }
 
-  refreshData() {
+  refreshData(force = false) {
+    if (force) { this.adminData.invalidate('commissions'); this.isLoading = true; this.cdr.markForCheck(); }
     this.adminData.getCommissions().subscribe({
-      next: (res: any) => { this.commissions = res.data; this.total = res.total; this.isLoading = false; },
-      error: () => { this.isLoading = false; }
+      next: (res: any) => { this.commissions = res.data; this.total = res.total; this.isLoading = false; this.cdr.markForCheck(); },
+      error: () => { this.isLoading = false; this.cdr.markForCheck(); }
     });
+  }
+
+  // === Téléphone : recherche, filtres, statistiques, fiche d'actions ===
+  searchTerm = '';
+  filterStatut = '';
+  filterResponsable = '';
+  sheet: any = null;
+  readonly responsableOptions = [
+    { value: 'AVEC', label: 'Avec responsable' },
+    { value: 'SANS', label: 'Sans responsable' },
+  ];
+
+  private hasResponsable(c: any): boolean { return !!c.responsable && c.responsable !== 'Non assigné'; }
+
+  statutLabel(s: string): string {
+    if (s === 'ACTIVE') return 'Active';
+    if (s === 'INACTIVE') return 'Inactive';
+    return (s || '').replace(/_/g, ' ');
+  }
+
+  statutClass(s: string): string { return s === 'ACTIVE' ? 'bg-[#e6f3eb] text-[#008d36]' : 'bg-yellow-50 text-yellow-600'; }
+
+  get statutOptions() {
+    const sts = Array.from(new Set(['ACTIVE', ...(this.commissions || []).map((c: any) => c.statut).filter(Boolean)]));
+    return sts.map((s) => ({ value: s, label: this.statutLabel(s) }));
+  }
+
+  get filteredCommissions(): any[] {
+    const q = this.searchTerm.trim().toLowerCase();
+    return (this.commissions || []).filter((c: any) =>
+      (!this.filterStatut || c.statut === this.filterStatut) &&
+      (!this.filterResponsable || (this.filterResponsable === 'AVEC') === this.hasResponsable(c)) &&
+      (!q || [c.nom, c.responsable, c.dernierProjet].some((v) => String(v || '').toLowerCase().includes(q))));
+  }
+
+  get mStats() {
+    const list = this.commissions || [];
+    const actives = list.filter((c: any) => c.statut === 'ACTIVE').length;
+    return {
+      actives,
+      inactives: list.length - actives,
+      membres: list.reduce((n: number, c: any) => n + (Number(c.membresCount) || 0), 0),
+      reunions: list.reduce((n: number, c: any) => n + (Number(c.reunions) || 0), 0),
+      sansResponsable: list.filter((c: any) => !this.hasResponsable(c)).length,
+    };
+  }
+
+  resetFilters() { this.searchTerm = ''; this.filterStatut = ''; this.filterResponsable = ''; this.cdr.markForCheck(); }
+  openSheet(c: any) { this.sheet = c; this.cdr.markForCheck(); }
+  closeSheet() { this.sheet = null; this.cdr.markForCheck(); }
+  sheetAction(type: string) {
+    const c = this.sheet;
+    this.closeSheet();
+    if (!c) return;
+    if (type === 'Sélectionner') this.toggleSelection(c.id);
+    else this.action(type, c.id);
   }
 
   action(type: string, id?: string) {

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { AdminDataService } from '../../../../core/services/admin-data.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { AlertPopupComponent, AlertType } from '../../../../shared/components/alert-popup/alert-popup.component';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 import { validateSenegalPhone, normalizeSenegalPhone, validatePassword, requireText } from '../../../../core/utils/validation.utils';
 
 interface SuperAdminTerrain {
@@ -18,7 +19,7 @@ interface SuperAdminTerrain {
 @Component({
   selector: 'app-admin-agents-terrain',
   standalone: true,
-  imports: [CommonModule, FormsModule, ConfirmDialogComponent, AlertPopupComponent],
+  imports: [CommonModule, FormsModule, ConfirmDialogComponent, AlertPopupComponent, ...MOBILE_KIT],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -38,8 +39,61 @@ interface SuperAdminTerrain {
         (confirm)="onConfirmDelete()"
         (cancel)="showConfirmDialog = false">
       </app-confirm-dialog>
-      <!-- Header -->
-      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+
+      <!-- ===== Téléphone : présentation de la page Adhérents ===== -->
+      <div class="md:hidden">
+        <app-m-hero icon="fa-user-tie" title="Admins Terrain" subtitle="Les Super Administrateurs qui gèrent les agents de terrain" [loading]="isLoading" (refresh)="refreshAdmins()"></app-m-hero>
+        <div class="m-stats">
+          <app-m-stat icon="fa-solid fa-user-tie" [value]="admins.length" label="Total admins"></app-m-stat>
+          <app-m-stat icon="fa-solid fa-toggle-on" tone="blue" [value]="activeCount" label="Actifs"></app-m-stat>
+          <app-m-stat icon="fa-solid fa-toggle-off" tone="red" [value]="admins.length - activeCount" label="Désactivés"></app-m-stat>
+          <app-m-stat icon="fa-regular fa-calendar" tone="violet" [value]="createdThisMonth" label="Créés ce mois"></app-m-stat>
+        </div>
+        <button (click)="showCreateModal = true" class="m-cta"><i class="fa-solid fa-user-plus"></i> Créer un Admin</button>
+        <app-m-search [(value)]="searchTerm" placeholder="Rechercher un admin..."></app-m-search>
+        <div class="m-chips chip-scroller">
+          <app-m-chip [primary]="true" icon="fa-solid fa-table-cells-large" label="Tous" allLabel="Tous les statuts" [options]="statutOptions" [(value)]="filterStatut"></app-m-chip>
+          <button *ngIf="searchTerm || filterStatut" (click)="resetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+            <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+          </button>
+        </div>
+
+        <div *ngIf="isLoading" class="m-empty"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>Chargement...</div>
+        <div *ngIf="!isLoading" class="m-list">
+          <app-m-card *ngFor="let admin of filteredAdmins; trackBy: trackByAdmin" [title]="admin.prenom + ' ' + admin.nom" [letter]="(admin.prenom || '?')[0]"
+            [avatarClass]="admin.actif ? '' : 'bg-gray-300'"
+            [badge]="admin.actif ? 'Actif' : 'Désactivé'" [badgeClass]="admin.actif ? 'bg-[#e6f3eb] text-[#0b7a35]' : 'bg-red-50 text-red-600'" (tap)="openSheet(admin)">
+            <p><i class="fa-solid fa-phone"></i><span>{{ admin.telephone }}</span></p>
+            <p><i class="fa-regular fa-calendar"></i><span>Créé le {{ admin.createdAt | date:'dd/MM/yyyy' }}</span></p>
+          </app-m-card>
+          <div *ngIf="admins.length === 0" class="m-empty">Aucun admin terrain créé.<br>Créez votre premier admin pour commencer.</div>
+          <div *ngIf="admins.length > 0 && filteredAdmins.length === 0" class="m-empty">Aucun admin ne correspond à ces filtres</div>
+        </div>
+
+        <!-- Fiche d'actions : téléphone -->
+        <app-m-sheet [open]="!!sheet" [label]="'Actions pour ' + (sheet ? sheet.prenom + ' ' + sheet.nom : '')" (closed)="closeSheet()">
+          <ng-container *ngIf="sheet">
+            <div class="m-sheet-head">
+              <div class="m-sheet-avatar" [ngClass]="sheet.actif ? '' : '!bg-none bg-gray-300'">{{ sheet.prenom[0] }}{{ sheet.nom[0] }}</div>
+              <p class="m-sheet-title flex-1 min-w-0">{{ sheet.prenom }} {{ sheet.nom }}</p>
+              <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="sheet.actif ? 'bg-[#e6f3eb] text-[#0b7a35]' : 'bg-red-50 text-red-600'">{{ sheet.actif ? 'Actif' : 'Désactivé' }}</span>
+            </div>
+            <div class="m-sheet-info">
+              <p><i class="fa-solid fa-phone"></i>{{ sheet.telephone }}</p>
+              <p><i class="fa-regular fa-calendar"></i>Créé le {{ sheet.createdAt | date:'dd/MM/yyyy' }}</p>
+            </div>
+            <div class="m-actions">
+              <button (click)="sheetAction('toggle')" [ngClass]="sheet.actif ? 'm-btn-amber' : 'm-btn-primary'">
+                <i [class]="sheet.actif ? 'fa-solid fa-toggle-off' : 'fa-solid fa-toggle-on'"></i> {{ sheet.actif ? 'Désactiver' : 'Activer' }}
+              </button>
+              <button (click)="sheetAction('delete')" class="m-btn-danger"><i class="fa-solid fa-trash text-sm"></i> Supprimer</button>
+            </div>
+          </ng-container>
+        </app-m-sheet>
+      </div>
+
+      <!-- Header (tablette et ordinateur) -->
+      <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
         <div class="flex items-center gap-4 min-w-0">
           <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
             <i class="fa-solid fa-user-tie text-[#008d36] text-2xl"></i>
@@ -50,7 +104,7 @@ interface SuperAdminTerrain {
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-3">
-          <button (click)="loadAdmins()" class="flex items-center gap-2 px-5 py-2.5 bg-white border border-gray-200 text-[#022c16] text-sm font-bold rounded-xl hover:bg-gray-50 transition-colors shadow-sm">
+          <button (click)="refreshAdmins()" class="flex items-center gap-2 px-5 py-2.5 bg-white border border-gray-200 text-[#022c16] text-sm font-bold rounded-xl hover:bg-gray-50 transition-colors shadow-sm">
             <i [class]="isLoading ? 'fa-solid fa-circle-notch fa-spin text-[#008d36]' : 'fa-solid fa-rotate text-[#008d36]'"></i> Actualiser
           </button>
           <button (click)="showCreateModal = true"
@@ -63,7 +117,7 @@ interface SuperAdminTerrain {
 
       <!-- Stats -->
       <!-- Stats -->
-      <div class="grid grid-cols-2 gap-4">
+      <div class="hidden md:grid grid-cols-2 gap-4">
         <div class="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm">
           <p class="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Total admins</p>
           <p class="text-2xl font-black text-gray-900">{{ admins.length }}</p>
@@ -74,8 +128,8 @@ interface SuperAdminTerrain {
         </div>
       </div>
 
-      <!-- Agents List -->
-      <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      <!-- Agents List (tablette et ordinateur) -->
+      <div class="hidden md:block bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         <div class="px-5 py-4 border-b border-gray-50 bg-gray-50/50">
           <p class="text-sm font-bold text-gray-700">Liste des admins ({{ admins.length }})</p>
         </div>
@@ -233,6 +287,46 @@ export class AdminAgentsTerrainComponent implements OnInit {
 
   get activeCount(): number {
     return this.admins.filter(a => a.actif).length;
+  }
+
+  // === Téléphone : recherche, filtre, statistiques, fiche d'actions ===
+  searchTerm = '';
+  filterStatut = '';
+  sheet: SuperAdminTerrain | null = null;
+  readonly statutOptions = [
+    { value: 'actif', label: 'Actifs' },
+    { value: 'inactif', label: 'Désactivés' },
+  ];
+
+  get createdThisMonth(): number {
+    const now = new Date();
+    return this.admins.filter(a => {
+      const d = a.createdAt ? new Date(a.createdAt) : null;
+      return !!d && d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    }).length;
+  }
+
+  get filteredAdmins(): SuperAdminTerrain[] {
+    const q = this.searchTerm.trim().toLowerCase();
+    return this.admins.filter(a =>
+      (!this.filterStatut || (this.filterStatut === 'actif') === !!a.actif) &&
+      (!q || [a.prenom, a.nom, `${a.prenom} ${a.nom}`, a.telephone].some(v => String(v || '').toLowerCase().includes(q))));
+  }
+
+  resetFilters() { this.searchTerm = ''; this.filterStatut = ''; this.cdr.markForCheck(); }
+  openSheet(admin: SuperAdminTerrain) { this.sheet = admin; this.cdr.markForCheck(); }
+  closeSheet() { this.sheet = null; this.cdr.markForCheck(); }
+  sheetAction(type: 'toggle' | 'delete') {
+    const admin = this.sheet;
+    this.closeSheet();
+    if (!admin) return;
+    if (type === 'toggle') this.toggleAdmin(admin);
+    else this.deleteAdmin(admin);
+  }
+
+  refreshAdmins() {
+    this.adminData.invalidate('super-admin-terrain');
+    this.loadAdmins();
   }
 
   trackByAdmin(index: number, admin: SuperAdminTerrain): string {

@@ -10,12 +10,13 @@ import {
 } from '../../../../core/services/profile-admin.service';
 import { AlertPopupComponent, AlertType } from '../../../../shared/components/alert-popup/alert-popup.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-membres',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, AlertPopupComponent, ConfirmDialogComponent],
+  imports: [CommonModule, FormsModule, AlertPopupComponent, ConfirmDialogComponent, ...MOBILE_KIT],
   template: `
     <div class="animate-fade-in-up max-w-[1600px] mx-auto pb-12">
       <!-- Alert Popup -->
@@ -38,38 +39,19 @@ import { ConfirmDialogComponent } from '../../../../shared/components/confirm-di
         (cancel)="showConfirmDialog = false">
       </app-confirm-dialog>
 
-      <!-- ===== Téléphone : en-tête, bascule Membres / Profils (même format que Adhérents) ===== -->
+      <!-- ===== Téléphone : présentation de la page Adhérents ===== -->
       <div class="md:hidden">
-        <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#e6f3eb] to-[#f3faf5] border border-[#d1e8d9] p-5 mb-4 flex items-center gap-4">
-          <div class="absolute -right-6 -bottom-8 w-28 h-28 rounded-full bg-[#008d36]/15"></div>
-          <div class="absolute -right-2 -top-10 w-24 h-24 rounded-full bg-white/60"></div>
-          <i class="fa-solid fa-user-shield text-[#008d36] text-4xl relative shrink-0"></i>
-          <div class="relative min-w-0 flex-1">
-            <h2 class="text-[24px] font-black text-gray-900 leading-tight">Équipe & Profils</h2>
-            <p class="text-[13px] text-gray-600">Membres de l'équipe et droits d'accès</p>
-          </div>
-          <button (click)="loadAllData()" [disabled]="isLoading" aria-label="Actualiser" class="relative w-9 h-9 rounded-full bg-white/80 text-gray-600 flex items-center justify-center shrink-0 disabled:opacity-50">
-            <i class="fa-solid fa-arrows-rotate text-xs" [class.fa-spin]="isLoading"></i>
-          </button>
+        <app-m-hero icon="fa-user-shield" title="Équipe & Profils" subtitle="Membres de l'équipe et droits d'accès" [loading]="isLoading" (refresh)="loadAllData()"></app-m-hero>
+        <div class="m-stats">
+          <app-m-stat icon="fa-solid fa-users" [value]="users.length" label="Membres"></app-m-stat>
+          <app-m-stat icon="fa-solid fa-user-check" tone="blue" [value]="activeUsersCount" label="Actifs"></app-m-stat>
+          <app-m-stat icon="fa-solid fa-user-slash" tone="red" [value]="users.length - activeUsersCount" label="Inactifs"></app-m-stat>
+          <app-m-stat icon="fa-solid fa-id-badge" tone="amber" [value]="profiles.length" label="Profils d'accès"></app-m-stat>
+          <app-m-stat icon="fa-solid fa-user-shield" tone="violet" [value]="customProfilesCount" label="Profils personnalisés" [extra]="(profiles.length - customProfilesCount) + ' système'" [wide]="true"></app-m-stat>
         </div>
 
-        <div class="grid grid-cols-2 gap-3 mb-4">
-          <div class="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-3 flex items-center gap-3 min-w-0">
-            <div class="w-11 h-11 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0"><i class="fa-solid fa-users text-[#008d36]"></i></div>
-            <div class="min-w-0"><p class="text-xl font-black text-gray-900 leading-none">{{ users.length }}</p><p class="text-[11px] text-gray-500 mt-1 leading-tight">Membres · {{ activeUsersCount }} actif{{ activeUsersCount > 1 ? 's' : '' }}</p></div>
-          </div>
-          <div class="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-3 flex items-center gap-3 min-w-0">
-            <div class="w-11 h-11 rounded-full bg-amber-50 flex items-center justify-center shrink-0"><i class="fa-solid fa-id-badge text-amber-600"></i></div>
-            <div class="min-w-0"><p class="text-xl font-black text-gray-900 leading-none">{{ profiles.length }}</p><p class="text-[11px] text-gray-500 mt-1 leading-tight">Profils d'accès</p></div>
-          </div>
-        </div>
-
-        <button *ngIf="activeTab === 'users'" (click)="openCreateUserModal()" class="w-full py-3.5 mb-3 bg-[#0b7a35] text-white rounded-full text-[15px] font-bold shadow-[0_6px_16px_rgba(0,141,54,0.25)] flex items-center justify-center gap-2 active:scale-[0.99] transition">
-          <i class="fa-solid fa-user-plus"></i> Nouveau membre
-        </button>
-        <button *ngIf="activeTab === 'profiles'" (click)="openCreateProfileModal()" class="w-full py-3.5 mb-3 bg-[#0b7a35] text-white rounded-full text-[15px] font-bold shadow-[0_6px_16px_rgba(0,141,54,0.25)] flex items-center justify-center gap-2 active:scale-[0.99] transition">
-          <i class="fa-solid fa-plus"></i> Nouveau profil
-        </button>
+        <button *ngIf="activeTab === 'users'" (click)="openCreateUserModal()" class="m-cta"><i class="fa-solid fa-user-plus"></i> Nouveau membre</button>
+        <button *ngIf="activeTab === 'profiles'" (click)="openCreateProfileModal()" class="m-cta"><i class="fa-solid fa-plus"></i> Nouveau profil</button>
 
         <div class="grid grid-cols-2 gap-1 p-1 mb-4 bg-white border border-gray-100 rounded-full shadow-[0_2px_10px_rgba(0,0,0,0.03)]" role="tablist">
           <button type="button" role="tab" [attr.aria-selected]="activeTab === 'users'" (click)="activeTab = 'users'"
@@ -144,100 +126,59 @@ import { ConfirmDialogComponent } from '../../../../shared/components/confirm-di
       <!-- TAB 1: MEMBRES DE L'ÉQUIPE                                        -->
       <!-- ================================================================= -->
       <div *ngIf="activeTab === 'users'" class="space-y-6">
-        <!-- Téléphone : recherche et filtres en pastilles -->
+        <!-- Téléphone : recherche, filtres en pastilles, liste en cartes -->
         <div class="md:hidden -mt-2">
-          <div class="relative mb-3">
-            <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
-            <input type="search" [(ngModel)]="searchQuery" (ngModelChange)="onFilterChange()" placeholder="Rechercher un membre..." aria-label="Rechercher un membre"
-              class="w-full bg-white border border-gray-100 rounded-full pl-11 pr-4 py-3 text-[14px] text-gray-700 shadow-[0_2px_10px_rgba(0,0,0,0.03)] focus:outline-none focus:border-[#008d36]">
-          </div>
-          <div class="chip-scroller">
-            <label class="relative shrink-0 rounded-full flex items-center gap-2 pl-3 pr-8 py-2 text-[13px] font-bold bg-[#0b7a35] text-white">
-              <i class="fa-solid fa-circle-half-stroke text-xs"></i>{{ statusFilterLabel }}
-              <i class="fa-solid fa-chevron-down text-[10px] absolute right-3"></i>
-              <select [(ngModel)]="selectedStatusFilter" (ngModelChange)="onFilterChange()" aria-label="Filtrer par statut" class="absolute inset-0 opacity-0 w-full">
-                <option value="ALL">Tous les statuts</option><option value="ACTIVE">Actifs</option><option value="INACTIVE">Inactifs</option>
-              </select>
-            </label>
-            <label class="relative shrink-0 rounded-full flex items-center gap-2 pl-3 pr-8 py-2 text-[13px] font-bold border max-w-[220px]"
-                   [ngClass]="selectedProfileFilter !== 'ALL' ? 'bg-[#e6f3eb] border-[#008d36] text-[#0b7a35]' : 'bg-gray-50 border-gray-200 text-gray-700'">
-              <i class="fa-solid fa-id-badge text-xs text-[#008d36]"></i><span class="truncate">{{ profileFilterLabel }}</span>
-              <i class="fa-solid fa-chevron-down text-[10px] absolute right-3"></i>
-              <select [(ngModel)]="selectedProfileFilter" (ngModelChange)="onFilterChange()" aria-label="Filtrer par profil" class="absolute inset-0 opacity-0 w-full">
-                <option value="ALL">Tous les profils</option><option *ngFor="let p of profiles" [value]="p.id">{{ p.name }}</option>
-              </select>
-            </label>
+          <app-m-search [value]="searchQuery" (valueChange)="searchQuery = $event; onFilterChange()" placeholder="Rechercher un membre..."></app-m-search>
+          <div class="m-chips chip-scroller">
+            <app-m-chip [primary]="true" icon="fa-solid fa-circle-half-stroke" label="Tous" allLabel="Tous les statuts" emptyValue="ALL" [options]="userStatusOptions"
+              [value]="selectedStatusFilter" (valueChange)="selectedStatusFilter = $event; onFilterChange()"></app-m-chip>
+            <app-m-chip icon="fa-solid fa-id-badge" label="Profil" allLabel="Tous les profils" emptyValue="ALL" [options]="profileFilterOptions"
+              [value]="selectedProfileFilter" (valueChange)="selectedProfileFilter = $event; onFilterChange()"></app-m-chip>
             <button *ngIf="hasActiveFilters" type="button" (click)="resetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
               <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
             </button>
           </div>
-        </div>
 
-        <!-- Téléphone : liste en cartes -->
-        <div class="md:hidden space-y-3">
-          <div *ngIf="isLoading" class="bg-white border border-gray-100 rounded-2xl p-8 text-center text-sm text-gray-400">
-            <i class="fa-solid fa-circle-notch fa-spin text-[#008d36] mr-2"></i>Chargement des membres…
+          <div *ngIf="isLoading" class="m-empty"><i class="fa-solid fa-circle-notch fa-spin text-[#008d36] mr-2"></i>Chargement des membres…</div>
+          <div *ngIf="!isLoading" class="m-list">
+            <app-m-card *ngFor="let u of filteredUsers" [title]="u.name" [letter]="u.name.charAt(0) || 'U'"
+              [badge]="u.actif ? 'Actif' : 'Inactif'" [badgeClass]="u.actif ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'" (tap)="openUserSheet(u)">
+              <p><i class="fa-regular fa-envelope"></i><span class="truncate">{{ u.email }}</span></p>
+              <p *ngIf="u.telephone"><i class="fa-solid fa-phone"></i><span>{{ u.telephone }}</span></p>
+              <p><i [ngClass]="u.profile?.isSystem ? 'fa-solid fa-crown text-amber-500' : 'fa-solid fa-shield-halved text-[#008d36]'"></i>
+                <span class="truncate font-semibold" [ngClass]="u.profile ? (u.profile.isSystem ? 'text-amber-700' : 'text-[#0b7a35]') : 'text-gray-400 italic font-normal'">{{ u.profile?.name || 'Aucun profil' }}</span></p>
+            </app-m-card>
+            <div *ngIf="filteredUsers.length === 0" class="m-empty">{{ hasActiveFilters ? 'Aucun membre ne correspond à ces filtres' : 'Aucun membre' }}</div>
           </div>
-          <ng-container *ngIf="!isLoading">
-            <button *ngFor="let u of filteredUsers" type="button" (click)="mobileSheet = u"
-              class="w-full text-left bg-white border border-gray-100 rounded-2xl p-4 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex items-center gap-3 active:bg-gray-50 transition">
-              <div class="w-14 h-14 rounded-full bg-gradient-to-br from-[#022c16] to-[#0b7a35] text-white text-2xl font-black flex items-center justify-center shrink-0">
-                {{ (u.name.charAt(0) || 'U').toUpperCase() }}
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="flex items-start justify-between gap-2">
-                  <p class="font-bold text-gray-900 text-[16px] leading-tight break-words">{{ u.name }}</p>
-                  <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="u.actif ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'">{{ u.actif ? 'Actif' : 'Inactif' }}</span>
-                </div>
-                <div class="mt-1.5 space-y-0.5 text-[13px] text-gray-500">
-                  <p class="flex items-center gap-2 min-w-0"><i class="fa-regular fa-envelope text-[11px] w-3.5 shrink-0"></i><span class="truncate">{{ u.email }}</span></p>
-                  <p *ngIf="u.telephone" class="flex items-center gap-2"><i class="fa-solid fa-phone text-[11px] w-3.5"></i>{{ u.telephone }}</p>
-                  <p class="flex items-center gap-2 min-w-0">
-                    <i class="text-[11px] w-3.5 shrink-0" [ngClass]="u.profile?.isSystem ? 'fa-solid fa-crown text-amber-500' : 'fa-solid fa-shield-halved text-[#008d36]'"></i>
-                    <span class="truncate font-semibold" [ngClass]="u.profile ? (u.profile.isSystem ? 'text-amber-700' : 'text-[#0b7a35]') : 'text-gray-400 italic font-normal'">{{ u.profile?.name || 'Aucun profil' }}</span>
-                  </p>
-                </div>
-              </div>
-              <span class="w-9 h-9 rounded-full bg-gray-50 text-gray-500 flex items-center justify-center shrink-0" aria-hidden="true"><i class="fa-solid fa-chevron-right text-xs"></i></span>
-            </button>
-            <div *ngIf="filteredUsers.length === 0" class="bg-white border border-gray-100 rounded-2xl p-8 text-center text-sm text-gray-400">
-              {{ hasActiveFilters ? 'Aucun membre ne correspond à ces filtres' : 'Aucun membre' }}
-            </div>
-          </ng-container>
         </div>
 
         <!-- Téléphone : fiche d'actions d'un membre -->
-        <div *ngIf="mobileSheet" class="md:hidden fixed inset-0 z-50 flex items-end" role="dialog" aria-modal="true" [attr.aria-label]="'Actions pour ' + mobileSheet.name">
-          <div class="absolute inset-0 bg-black/40" (click)="mobileSheet = null"></div>
-          <div class="relative w-full bg-white rounded-t-3xl p-5 pb-8 max-h-[85vh] overflow-y-auto animate-fade-in-up">
-            <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-4"></div>
-            <div class="flex items-center gap-3 mb-4">
-              <div class="w-12 h-12 rounded-full bg-gradient-to-br from-[#022c16] to-[#0b7a35] text-white text-xl font-black flex items-center justify-center shrink-0">{{ (mobileSheet.name.charAt(0) || 'U').toUpperCase() }}</div>
+        <app-m-sheet [open]="!!mobileSheet" [label]="'Actions pour ' + (mobileSheet?.name || '')" (closed)="closeUserSheet()">
+          <ng-container *ngIf="mobileSheet">
+            <div class="m-sheet-head">
+              <div class="m-sheet-avatar">{{ (mobileSheet.name.charAt(0) || 'U').toUpperCase() }}</div>
               <div class="min-w-0 flex-1">
-                <p class="font-black text-gray-900 text-lg leading-tight break-words">{{ mobileSheet.name }}</p>
+                <p class="m-sheet-title">{{ mobileSheet.name }}</p>
                 <p class="text-[12px] font-semibold" [ngClass]="mobileSheet.profile?.isSystem ? 'text-amber-700' : 'text-[#0b7a35]'">{{ mobileSheet.profile?.name || 'Aucun profil assigné' }}</p>
               </div>
               <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="mobileSheet.actif ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'">{{ mobileSheet.actif ? 'Actif' : 'Inactif' }}</span>
             </div>
-            <div class="bg-gray-50 rounded-2xl p-3 mb-4 space-y-1.5 text-[13px] text-gray-600">
-              <a [href]="'mailto:' + mobileSheet.email" class="flex items-center gap-2 font-semibold text-[#0b7a35] min-w-0"><i class="fa-regular fa-envelope text-[11px] w-4 shrink-0"></i><span class="truncate">{{ mobileSheet.email }}</span></a>
-              <a *ngIf="mobileSheet.telephone" [href]="'tel:' + mobileSheet.telephone" class="flex items-center gap-2 font-semibold text-[#0b7a35]"><i class="fa-solid fa-phone text-[11px] w-4"></i>{{ mobileSheet.telephone }}</a>
-              <p class="flex items-center gap-2"><i class="fa-regular fa-calendar text-[11px] w-4"></i>Ajouté le {{ mobileSheet.createdAt | date:'dd/MM/yyyy à HH:mm' }}</p>
+            <div class="m-sheet-info">
+              <a [href]="'mailto:' + mobileSheet.email" class="font-semibold text-[#0b7a35] min-w-0"><i class="fa-regular fa-envelope"></i><span class="break-all">{{ mobileSheet.email }}</span></a>
+              <a *ngIf="mobileSheet.telephone" [href]="'tel:' + mobileSheet.telephone" class="font-semibold text-[#0b7a35]"><i class="fa-solid fa-phone"></i>{{ mobileSheet.telephone }}</a>
+              <p><i class="fa-regular fa-calendar"></i>Ajouté le {{ mobileSheet.createdAt | date:'dd/MM/yyyy à HH:mm' }}</p>
             </div>
-            <div class="grid grid-cols-1 gap-2">
-              <button type="button" (click)="sheetAction('toggle')"
-                class="w-full py-3 rounded-xl font-bold flex items-center justify-center gap-2"
-                [ngClass]="mobileSheet.actif ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-[#0b7a35] text-white'">
+            <div class="m-actions">
+              <button type="button" (click)="sheetAction('toggle')" [ngClass]="mobileSheet.actif ? 'm-btn-amber' : 'm-btn-primary'">
                 <i class="fa-solid" [ngClass]="mobileSheet.actif ? 'fa-ban' : 'fa-check'"></i> {{ mobileSheet.actif ? 'Désactiver le compte' : 'Activer le compte' }}
               </button>
-              <div class="grid grid-cols-2 gap-2">
-                <button type="button" (click)="sheetAction('edit')" class="py-3 rounded-xl bg-gray-50 text-gray-700 font-bold flex items-center justify-center gap-2"><i class="fa-solid fa-pen text-sm"></i> Modifier</button>
-                <button type="button" (click)="sheetAction('delete')" class="py-3 rounded-xl bg-red-50 text-red-600 font-bold flex items-center justify-center gap-2"><i class="fa-solid fa-trash text-sm"></i> Supprimer</button>
+              <div class="m-actions-2">
+                <button type="button" (click)="sheetAction('edit')" class="m-btn-gray"><i class="fa-solid fa-pen text-sm"></i> Modifier</button>
+                <button type="button" (click)="sheetAction('delete')" class="m-btn-danger"><i class="fa-solid fa-trash text-sm"></i> Supprimer</button>
               </div>
-              <button type="button" (click)="mobileSheet = null" class="w-full py-3 rounded-xl text-gray-500 font-semibold mt-1">Fermer</button>
             </div>
-          </div>
-        </div>
+          </ng-container>
+        </app-m-sheet>
 
         <!-- Search & Filter Bar (tablette et ordinateur) -->
         <div class="hidden bg-white p-5 rounded-2xl border border-gray-100 shadow-sm md:flex flex-col md:flex-row items-center justify-between gap-4">
@@ -385,7 +326,65 @@ import { ConfirmDialogComponent } from '../../../../shared/components/confirm-di
       <!-- TAB 2: PROFILS & DROITS MODULAIRES                                -->
       <!-- ================================================================= -->
       <div *ngIf="activeTab === 'profiles'" class="space-y-6">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
+        <!-- Téléphone : recherche, filtre, liste en cartes -->
+        <div class="md:hidden -mt-2">
+          <app-m-search [(value)]="profileSearch" placeholder="Rechercher un profil..."></app-m-search>
+          <div class="m-chips chip-scroller">
+            <app-m-chip [primary]="true" icon="fa-solid fa-table-cells-large" label="Tous" allLabel="Tous les profils" [options]="profileKindOptions" [(value)]="profileKindFilter"></app-m-chip>
+            <button *ngIf="profileSearch || profileKindFilter" type="button" (click)="resetProfileFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+              <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+            </button>
+          </div>
+          <div *ngIf="isLoading" class="m-empty"><i class="fa-solid fa-circle-notch fa-spin text-[#008d36] mr-2"></i>Chargement des profils…</div>
+          <div *ngIf="!isLoading" class="m-list">
+            <app-m-card *ngFor="let p of filteredProfiles" [title]="p.name" [icon]="p.isSystem ? 'fa-solid fa-crown' : 'fa-solid fa-user-shield'"
+              [avatarClass]="p.isSystem ? 'bg-gradient-to-br from-amber-400 to-amber-600' : ''"
+              [badge]="p.isSystem ? 'Système' : ''" badgeClass="bg-amber-50 text-amber-700" (tap)="openProfileSheet(p)">
+              <p><i class="fa-solid fa-users"></i><span>{{ (p._count?.users || 0) }} membre{{ (p._count?.users || 0) > 1 ? 's' : '' }} rattaché{{ (p._count?.users || 0) > 1 ? 's' : '' }}</span></p>
+              <p><i class="fa-solid fa-puzzle-piece"></i><span>{{ isWildcard(p) ? 'Tous les modules' : (p.permissions.length + ' module(s) autorisé(s)') }}</span></p>
+              <p *ngIf="p.description"><i class="fa-solid fa-align-left"></i><span class="line-clamp-1">{{ p.description }}</span></p>
+            </app-m-card>
+            <div *ngIf="filteredProfiles.length === 0" class="m-empty">{{ profiles.length ? 'Aucun profil ne correspond à ces filtres' : 'Aucun profil' }}</div>
+          </div>
+        </div>
+
+        <!-- Téléphone : fiche d'un profil -->
+        <app-m-sheet [open]="!!profileSheet" [label]="'Actions pour ' + (profileSheet?.name || '')" (closed)="closeProfileSheet()">
+          <ng-container *ngIf="profileSheet">
+            <div class="m-sheet-head">
+              <div class="m-sheet-avatar" [ngClass]="profileSheet.isSystem ? '!from-amber-400 !to-amber-600' : ''"><i [class]="profileSheet.isSystem ? 'fa-solid fa-crown' : 'fa-solid fa-user-shield'"></i></div>
+              <p class="m-sheet-title flex-1 min-w-0">{{ profileSheet.name }}</p>
+              <span *ngIf="profileSheet.isSystem" class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 bg-amber-50 text-amber-700">Système</span>
+            </div>
+            <div class="m-sheet-info">
+              <p class="text-gray-700">{{ profileSheet.description || 'Aucune description spécifique renseignée pour ce profil.' }}</p>
+              <p><i class="fa-solid fa-users"></i>{{ (profileSheet._count?.users || 0) }} membre{{ (profileSheet._count?.users || 0) > 1 ? 's' : '' }} rattaché{{ (profileSheet._count?.users || 0) > 1 ? 's' : '' }}</p>
+              <p><i class="fa-regular fa-clock"></i>Créé le {{ profileSheet.createdAt | date:'dd/MM/yyyy à HH:mm:ss' }}</p>
+            </div>
+            <div class="mb-4">
+              <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">
+                Modules autorisés ({{ isWildcard(profileSheet) ? 'Tous les modules' : profileSheet.permissions.length }}) :
+              </p>
+              <div *ngIf="isWildcard(profileSheet)" class="flex items-center gap-1.5 text-xs text-amber-700 font-semibold bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-100">
+                <i class="fa-solid fa-asterisk text-xs"></i> Accès intégral à toute la plateforme
+              </div>
+              <div *ngIf="!isWildcard(profileSheet)" class="flex flex-wrap gap-1.5">
+                <span *ngFor="let permId of profileSheet.permissions" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-gray-100 text-gray-700 border border-gray-200">
+                  <i [class]="getPermissionIcon(permId) + ' text-[10px] text-gray-500'"></i>
+                  {{ getPermissionLabel(permId) }}
+                </span>
+                <span *ngIf="profileSheet.permissions.length === 0" class="text-xs text-gray-400 italic">Aucun module autorisé</span>
+              </div>
+            </div>
+            <div *ngIf="!profileSheet.isSystem" class="m-actions">
+              <button type="button" (click)="profileSheetAction('edit')" class="m-btn-primary"><i class="fa-solid fa-sliders"></i> Configurer les droits</button>
+              <button type="button" (click)="profileSheetAction('delete')" class="m-btn-danger"><i class="fa-solid fa-trash text-sm"></i> Supprimer le profil</button>
+            </div>
+          </ng-container>
+        </app-m-sheet>
+
+        <!-- Cartes des profils (tablette et ordinateur) -->
+        <div class="hidden md:grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
           <div
             *ngFor="let p of profiles"
             class="bg-white rounded-2xl border border-gray-100 p-4 sm:p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between relative group min-w-0">
@@ -858,6 +857,56 @@ export class AdminMembresComponent implements OnInit, OnDestroy {
     this.selectedProfileFilter = 'ALL';
     this.selectedStatusFilter = 'ALL';
     this.onFilterChange();
+  }
+
+  // --- Téléphone : pastilles, fiches ---
+  readonly userStatusOptions = [
+    { value: 'ACTIVE', label: 'Actifs' },
+    { value: 'INACTIVE', label: 'Inactifs' },
+  ];
+  readonly profileKindOptions = [
+    { value: 'SYSTEM', label: 'Système' },
+    { value: 'CUSTOM', label: 'Personnalisés' },
+  ];
+  profileSearch = '';
+  profileKindFilter = '';
+  /** Profil dont la fiche est ouverte (téléphone). */
+  profileSheet: ProfileItem | null = null;
+
+  get profileFilterOptions() {
+    return this.profiles.map((p) => ({ value: p.id, label: p.name }));
+  }
+
+  get customProfilesCount(): number {
+    return this.profiles.filter((p) => !p.isSystem).length;
+  }
+
+  get filteredProfiles(): ProfileItem[] {
+    const q = this.profileSearch.trim().toLowerCase();
+    return this.profiles.filter((p) =>
+      (!this.profileKindFilter || (this.profileKindFilter === 'SYSTEM') === !!p.isSystem) &&
+      (!q || [p.name, p.description].some((v) => String(v || '').toLowerCase().includes(q))));
+  }
+
+  resetProfileFilters() {
+    this.profileSearch = '';
+    this.profileKindFilter = '';
+    this.cdr.markForCheck();
+  }
+
+  openUserSheet(u: AdminUserItem) { this.mobileSheet = u; this.cdr.markForCheck(); }
+  closeUserSheet() { this.mobileSheet = null; this.cdr.markForCheck(); }
+  openProfileSheet(p: ProfileItem) { this.profileSheet = p; this.cdr.markForCheck(); }
+  closeProfileSheet() { this.profileSheet = null; this.cdr.markForCheck(); }
+
+  /** Action choisie dans la fiche d'un profil (téléphone). */
+  profileSheetAction(action: 'edit' | 'delete') {
+    const p = this.profileSheet;
+    if (!p) return;
+    this.closeProfileSheet();
+    if (p.isSystem) return;
+    if (action === 'edit') this.openEditProfileModal(p);
+    else this.confirmDeleteProfile(p);
   }
 
   /** Action choisie dans la fiche mobile : la fiche se ferme puis l'action habituelle s'exécute. */

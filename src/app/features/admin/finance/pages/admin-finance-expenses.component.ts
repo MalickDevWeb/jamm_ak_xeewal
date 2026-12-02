@@ -3,16 +3,77 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FinanceExpensesService, Expense } from '../../../../core/services/finance-expenses.service';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-finance-expenses',
   standalone: true,
-  imports: [CommonModule, FormsModule, HasPermissionDirective],
+  imports: [CommonModule, FormsModule, HasPermissionDirective, ...MOBILE_KIT],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="animate-fade-in-up">
-      <!-- Header -->
-      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+      <!-- ===== Téléphone : présentation de la page Adhérents ===== -->
+      <app-m-hero icon="fa-file-invoice-dollar" title="Dépenses" subtitle="Suivi et validation des dépenses" [loading]="isLoading" (refresh)="loadExpenses()"></app-m-hero>
+      <div class="m-stats">
+        <app-m-stat icon="fa-solid fa-file-invoice-dollar" [value]="expenses.length" label="Dépenses"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-hourglass-half" tone="amber" [value]="countStatus('EN_ATTENTE_DE_VALIDATION')" label="À valider"></app-m-stat>
+        <app-m-stat icon="fa-regular fa-circle-check" tone="blue" [value]="countStatus('VALIDEE')" label="Validées"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-money-bill-wave" tone="violet" [value]="countStatus('PAYEE')" label="Payées"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-coins" tone="green" [value]="formatCurrency(totalAmount)" [label]="'Montant total · ' + countStatus('REJETEE') + ' rejetée(s)'" [wide]="true"></app-m-stat>
+      </div>
+      <button *appHasPermission="'finance.expenses.create'" (click)="openSubmitModal()" class="m-cta"><i class="fa-solid fa-plus"></i> Nouvelle dépense</button>
+      <app-m-search [(value)]="searchTerm" placeholder="Rechercher une dépense..."></app-m-search>
+      <div class="m-chips chip-scroller">
+        <app-m-chip [primary]="true" icon="fa-solid fa-table-cells-large" label="Tous" allLabel="Tous les statuts" [options]="statusOptions" [value]="statusFilter" (valueChange)="statusFilter=$event; loadExpenses()"></app-m-chip>
+        <app-m-chip icon="fa-solid fa-tag" label="Catégorie" allLabel="Toutes les catégories" [options]="categoryOptions" [(value)]="categoryFilter"></app-m-chip>
+        <button *ngIf="searchTerm || statusFilter || categoryFilter" (click)="resetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+          <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+        </button>
+      </div>
+
+      <!-- Liste en cartes : téléphone -->
+      <div class="m-list mb-8">
+        <div *ngIf="isLoading" class="m-empty"><i class="fa-solid fa-circle-notch fa-spin text-[#008d36]"></i> Chargement...</div>
+        <ng-container *ngIf="!isLoading">
+          <app-m-card *ngFor="let e of filteredExpenses" [title]="e.beneficiary || 'Dépense'" icon="fa-solid fa-file-invoice-dollar"
+            [badge]="statusLabel(e.status)" [badgeClass]="getStatusClass(e.status)" (tap)="openSheet(e)">
+            <p><i class="fa-solid fa-coins"></i><span class="font-bold text-gray-700">{{ formatCurrency(e.amount) }}</span></p>
+            <p><i class="fa-solid fa-tag"></i><span>{{ categoryLabel(e.category) }}</span></p>
+            <p><i class="fa-regular fa-calendar"></i><span>{{ formatDate(e.createdAt) }}</span></p>
+            <p *ngIf="e.description"><i class="fa-solid fa-align-left"></i><span>{{ e.description }}</span></p>
+          </app-m-card>
+          <div *ngIf="filteredExpenses.length === 0" class="m-empty">Aucune dépense trouvée.</div>
+        </ng-container>
+      </div>
+
+      <!-- Fiche d'actions : téléphone -->
+      <app-m-sheet [open]="!!sheet" [label]="'Actions pour ' + (sheet?.beneficiary || '')" (closed)="closeSheet()">
+        <ng-container *ngIf="sheet">
+          <div class="m-sheet-head">
+            <div class="m-sheet-avatar"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+            <p class="m-sheet-title flex-1 min-w-0">{{ sheet.beneficiary || 'Dépense' }}</p>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="getStatusClass(sheet.status)">{{ statusLabel(sheet.status) }}</span>
+          </div>
+          <div class="m-sheet-info">
+            <p *ngIf="sheet.description" class="text-gray-700 whitespace-pre-line">{{ sheet.description }}</p>
+            <p><i class="fa-solid fa-coins"></i>Montant : {{ formatCurrency(sheet.amount) }}</p>
+            <p><i class="fa-solid fa-tag"></i>{{ categoryLabel(sheet.category) }}</p>
+            <p><i class="fa-regular fa-calendar"></i>Créée le {{ formatDate(sheet.createdAt) }}</p>
+            <p *ngIf="sheet.rejectionReason"><i class="fa-solid fa-circle-exclamation"></i>Motif du rejet : {{ sheet.rejectionReason }}</p>
+          </div>
+          <div class="m-actions">
+            <ng-container *ngIf="sheet.status === 'EN_ATTENTE_DE_VALIDATION'">
+              <button *appHasPermission="'finance.expenses.validate'" (click)="sheetAction('approve')" class="m-btn-primary"><i class="fa-solid fa-check"></i> Valider</button>
+            </ng-container>
+            <ng-container *ngIf="sheet.status === 'VALIDEE'">
+              <button *appHasPermission="'finance.payments.write'" (click)="sheetAction('pay')" class="m-btn-blue"><i class="fa-solid fa-money-bill-wave"></i> Payer</button>
+            </ng-container>
+          </div>
+        </ng-container>
+      </app-m-sheet>
+
+      <!-- Header (tablette et ordinateur) -->
+      <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
         <div class="flex items-center gap-4 min-w-0">
           <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
             <i class="fa-solid fa-file-invoice-dollar text-[#008d36] text-2xl"></i>
@@ -31,7 +92,7 @@ import { HasPermissionDirective } from '../../../../shared/directives/has-permis
       </div>
 
       <!-- Filtres -->
-      <div class="bg-white border border-gray-100 rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.02)] p-6 mb-6">
+      <div class="hidden md:block bg-white border border-gray-100 rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.02)] p-6 mb-6">
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <!-- Statut -->
           <div>
@@ -51,7 +112,7 @@ import { HasPermissionDirective } from '../../../../shared/directives/has-permis
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div class="hidden md:block bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         <div *ngIf="isLoading" class="p-10 flex justify-center">
           <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-[#022c16]"></div>
         </div>
@@ -188,6 +249,56 @@ export class AdminFinanceExpensesComponent implements OnInit {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  // === Téléphone : recherche, filtres, statistiques, fiche d'actions ===
+  searchTerm = '';
+  categoryFilter = '';
+  sheet: Expense | null = null;
+  readonly statusOptions = [
+    { value: 'EN_ATTENTE_DE_VALIDATION', label: 'En attente de validation' },
+    { value: 'VALIDEE', label: 'Validée' },
+    { value: 'PAYEE', label: 'Payée' },
+    { value: 'REJETEE', label: 'Rejetée' },
+  ];
+  private readonly categoryLabels: Record<string, string> = {
+    EVENEMENT: 'Événement', FONCTIONNEMENT: 'Fonctionnement', AIDE_SOCIALE: 'Aide Sociale', AUTRE: 'Autre',
+  };
+
+  statusLabel(s: string): string {
+    return this.statusOptions.find((o) => o.value === s)?.label || this.formatStatusName(s);
+  }
+  categoryLabel(c: string): string { return this.categoryLabels[c] || (c || '').replace(/_/g, ' '); }
+
+  get categoryOptions() {
+    const cats = Array.from(new Set(this.expenses.map((e) => e.category).filter(Boolean))).sort();
+    return cats.map((c) => ({ value: c, label: this.categoryLabel(c) }));
+  }
+
+  get filteredExpenses(): Expense[] {
+    const q = this.searchTerm.trim().toLowerCase();
+    return this.expenses.filter((e) =>
+      (!this.categoryFilter || e.category === this.categoryFilter) &&
+      (!q || [e.beneficiary, e.description, e.category, this.categoryLabel(e.category)].some((v) => String(v ?? '').toLowerCase().includes(q))));
+  }
+
+  countStatus(s: string): number { return this.expenses.filter((e) => e.status === s).length; }
+  get totalAmount(): number { return this.expenses.reduce((n, e) => n + (Number(e.amount) || 0), 0); }
+
+  resetFilters() {
+    const reload = !!this.statusFilter;
+    this.searchTerm = '';
+    this.categoryFilter = '';
+    this.statusFilter = '';
+    if (reload) this.loadExpenses(); else this.cdr.markForCheck();
+  }
+  openSheet(e: Expense) { this.sheet = e; this.cdr.markForCheck(); }
+  closeSheet() { this.sheet = null; this.cdr.markForCheck(); }
+  sheetAction(type: 'approve' | 'pay') {
+    const e = this.sheet;
+    this.closeSheet();
+    if (!e) return;
+    if (type === 'approve') this.approve(e); else this.pay(e);
   }
 
   formatCurrency(value: number): string {

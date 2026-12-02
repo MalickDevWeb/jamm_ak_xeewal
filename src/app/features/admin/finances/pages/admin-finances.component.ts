@@ -3,12 +3,13 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FinanceConfigService, PaymentProviderConfig } from '../../../../core/services/finance-config.service';
 import { AlertPopupComponent, AlertType } from '../../../../shared/components/alert-popup/alert-popup.component';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-finances',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, AlertPopupComponent],
+  imports: [CommonModule, FormsModule, AlertPopupComponent, ...MOBILE_KIT],
   template: `
     <div class="animate-fade-in-up max-w-[1200px] mx-auto pb-12">
       <!-- Alert Popup -->
@@ -19,8 +20,17 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
         (close)="showAlertPopup = false">
       </app-alert-popup>
 
-      <!-- Header Section -->
-      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+      <!-- ===== Téléphone : bannière et chiffres clés ===== -->
+      <app-m-hero icon="fa-money-bill-transfer" title="Configuration Financière" subtitle="Gérez l'intégration des moyens de paiement (Wave, Orange Money, Manuel)." [loading]="isLoading" (refresh)="loadConfigs()"></app-m-hero>
+      <div class="m-stats">
+        <app-m-stat icon="fa-solid fa-toggle-on" [value]="enabledCount + ' / 3'" label="Moyens activés"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-rocket" tone="blue" [value]="countMode('PRODUCTION')" label="En production"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-flask" tone="amber" [value]="countMode('SANDBOX')" label="En test (Sandbox)"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-pen" tone="violet" [value]="dirtyCount" label="Non enregistrés"></app-m-stat>
+      </div>
+
+      <!-- Header Section (tablette et ordinateur) -->
+      <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
         <div class="flex items-center gap-4">
           <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
             <i class="fa-solid fa-money-bill-transfer text-[#008d36] text-2xl"></i>
@@ -35,13 +45,13 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
       </div>
 
       <!-- Configuration Cards -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
         
         <!-- MANUAL PAYMENT CARD -->
-        <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-          <div class="flex items-center justify-between mb-6">
-            <div class="flex items-center gap-3">
-              <div class="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center">
+        <div class="bg-white p-5 md:p-6 rounded-2xl border border-gray-100 shadow-sm min-w-0">
+          <div class="flex items-center justify-between gap-3 mb-6">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="shrink-0 w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center">
                 <i class="fa-solid fa-hand-holding-dollar text-gray-600 text-xl"></i>
               </div>
               <div>
@@ -50,7 +60,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
               </div>
             </div>
             <!-- Toggle Switch -->
-            <label class="relative inline-flex items-center cursor-pointer">
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
               <input type="checkbox" class="sr-only peer" [(ngModel)]="providers['MANUAL'].enabled" (change)="markAsDirty('MANUAL')">
               <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#008d36]"></div>
             </label>
@@ -76,10 +86,10 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
         </div>
 
         <!-- WAVE PAYMENT CARD -->
-        <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-          <div class="flex items-center justify-between mb-6">
-            <div class="flex items-center gap-3">
-              <div class="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center">
+        <div class="bg-white p-5 md:p-6 rounded-2xl border border-gray-100 shadow-sm min-w-0">
+          <div class="flex items-center justify-between gap-3 mb-6">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="shrink-0 w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center">
                 <span class="text-blue-500 font-black text-xl">W</span>
               </div>
               <div>
@@ -88,7 +98,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
               </div>
             </div>
             <!-- Toggle Switch -->
-            <label class="relative inline-flex items-center cursor-pointer">
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
               <input type="checkbox" class="sr-only peer" [(ngModel)]="providers['WAVE'].enabled" (change)="markAsDirty('WAVE')">
               <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#008d36]"></div>
             </label>
@@ -128,10 +138,10 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
         </div>
 
         <!-- ORANGE MONEY CARD -->
-        <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-          <div class="flex items-center justify-between mb-6">
-            <div class="flex items-center gap-3">
-              <div class="w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center">
+        <div class="bg-white p-5 md:p-6 rounded-2xl border border-gray-100 shadow-sm min-w-0">
+          <div class="flex items-center justify-between gap-3 mb-6">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="shrink-0 w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center">
                 <span class="text-orange-500 font-black text-xl">OM</span>
               </div>
               <div>
@@ -140,7 +150,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
               </div>
             </div>
             <!-- Toggle Switch -->
-            <label class="relative inline-flex items-center cursor-pointer">
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
               <input type="checkbox" class="sr-only peer" [(ngModel)]="providers['ORANGE_MONEY'].enabled" (change)="markAsDirty('ORANGE_MONEY')">
               <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#008d36]"></div>
             </label>
@@ -211,8 +221,11 @@ export class AdminFinancesComponent implements OnInit {
   }
 
   loadConfigs() {
+    this.isLoading = true;
+    this.cdr.markForCheck();
     this.configService.getConfigs().subscribe({
       next: (configs) => {
+        this.isLoading = false;
         configs.forEach(c => {
           if (this.providers[c.provider]) {
             this.providers[c.provider] = { ...this.providers[c.provider], ...c };
@@ -223,10 +236,18 @@ export class AdminFinancesComponent implements OnInit {
         this.cdr.markForCheck();
       },
       error: (err) => {
+        this.isLoading = false;
         this.triggerAlert('Erreur lors du chargement des configurations', 'error');
+        this.cdr.markForCheck();
       }
     });
   }
+
+  // === Téléphone : chiffres clés ===
+  isLoading = false;
+  get enabledCount(): number { return Object.values(this.providers).filter((p) => p.enabled).length; }
+  countMode(mode: string): number { return Object.values(this.providers).filter((p) => p.enabled && p.mode === mode).length; }
+  get dirtyCount(): number { return Object.values(this.dirtyState).filter(Boolean).length; }
 
   markAsDirty(providerId: string) {
     this.dirtyState[providerId] = true;

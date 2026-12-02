@@ -11,16 +11,37 @@ import { ConfirmDialogComponent } from '../../../../shared/components/confirm-di
 import { AlertPopupComponent, AlertType } from '../../../../shared/components/alert-popup/alert-popup.component';
 import { environment } from '../../../../../environments/environment';
 import { CategoryPickerComponent } from '../../../../shared/components/category-picker/category-picker.component';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-evenements',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, ConfirmDialogComponent, AlertPopupComponent, BulkActionsBarComponent, CategoryPickerComponent],
+  imports: [CommonModule, FormsModule, ConfirmDialogComponent, AlertPopupComponent, BulkActionsBarComponent, CategoryPickerComponent, ...MOBILE_KIT],
   template: `
     <div class="animate-fade-in-up min-h-screen md:bg-gradient-to-br md:from-gray-50 md:to-gray-100 md:p-6">
-      <!-- Header -->
-      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+      <!-- ===== Téléphone : présentation de la page Adhérents ===== -->
+      <app-m-hero icon="fa-calendar-days" title="Agenda" [subtitle]="total + ' événement(s)'" [loading]="isLoading" (refresh)="refreshEvenements()"></app-m-hero>
+      <div class="m-stats">
+        <app-m-stat icon="fa-solid fa-calendar-days" [value]="total" label="Total événements"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-hourglass-start" tone="blue" [value]="countByStatus('A_VENIR')" label="À venir"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-play" tone="teal" [value]="countByStatus('EN_COURS')" label="En cours"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-flag-checkered" tone="gray" [value]="countByStatus('TERMINE')" label="Terminés"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-eye" tone="violet" [value]="visibleOnSiteCount" label="Visibles sur le site" [extra]="(evenements.length - visibleOnSiteCount) + ' masqué(s)'" [wide]="true"></app-m-stat>
+      </div>
+      <button *ngIf="rbac.hasPermission('events.create')" (click)="openCreateModal()" class="m-cta"><i class="fa-solid fa-plus"></i> Nouvel événement</button>
+      <app-m-search [(value)]="mSearch" placeholder="Rechercher un événement..."></app-m-search>
+      <div class="m-chips chip-scroller">
+        <app-m-chip [primary]="true" icon="fa-solid fa-table-cells-large" label="Tous" allLabel="Tous les statuts" [options]="mStatutOptions" [(value)]="mFilterStatut"></app-m-chip>
+        <app-m-chip icon="fa-solid fa-tag" label="Catégorie" allLabel="Toutes les catégories" [options]="mCategorieOptions" [(value)]="mFilterCategorie"></app-m-chip>
+        <app-m-chip icon="fa-solid fa-globe" label="Site public" allLabel="Visibles et masqués" [options]="mSiteOptions" [(value)]="mFilterSite"></app-m-chip>
+        <button *ngIf="mSearch || mFilterStatut || mFilterCategorie || mFilterSite" (click)="mResetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+          <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+        </button>
+      </div>
+
+      <!-- Header (tablette et ordinateur) -->
+      <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
         <div class="flex items-center gap-4 min-w-0">
           <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
             <i class="fa-solid fa-calendar-days text-[#008d36] text-2xl"></i>
@@ -93,7 +114,51 @@ import { CategoryPickerComponent } from '../../../../shared/components/category-
         <span class="text-sm font-semibold text-gray-600">Sélectionner tout ({{ evenements.length }})</span>
       </div>
 
-      <div *ngIf="!isLoading" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+      <!-- Liste en cartes : téléphone -->
+      <div *ngIf="!isLoading && evenements.length > 0" class="m-list mb-8">
+        <app-m-card *ngFor="let e of mFilteredEvenements" [title]="e.titre" icon="fa-solid fa-calendar-day"
+          [badge]="statutLabel(e.statut)" [badgeClass]="getStatutClass(e.statut)" [selected]="isSelected(e.id)" (tap)="openSheet(e)">
+          <p><i class="fa-regular fa-calendar"></i><span>{{ e.date | date:'dd/MM/yyyy' }}<ng-container *ngIf="e.heureDebut"> · {{ e.heureDebut }}<ng-container *ngIf="e.heureFin"> - {{ e.heureFin }}</ng-container></ng-container></span></p>
+          <p *ngIf="e.lieu"><i class="fa-solid fa-location-dot"></i><span>{{ e.lieu }}</span></p>
+          <p><i class="fa-solid fa-tag"></i><span>{{ e.categorie || 'Général' }}</span></p>
+          <p *ngIf="!publicVisible.has(e.statut)"><i class="fa-solid fa-eye-slash"></i><span>Masqué sur le site</span></p>
+        </app-m-card>
+        <div *ngIf="mFilteredEvenements.length === 0" class="m-empty">Aucun événement ne correspond à ces filtres</div>
+      </div>
+
+      <!-- Fiche d'actions : téléphone -->
+      <app-m-sheet [open]="!!sheet" [label]="'Actions pour ' + (sheet?.titre || '')" (closed)="closeSheet()">
+        <ng-container *ngIf="sheet">
+          <div class="m-sheet-head">
+            <div class="m-sheet-avatar"><i class="fa-solid fa-calendar-day"></i></div>
+            <p class="m-sheet-title flex-1 min-w-0">{{ sheet.titre }}</p>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="getStatutClass(sheet.statut)">{{ statutLabel(sheet.statut) }}</span>
+          </div>
+          <div class="m-sheet-info">
+            <p *ngIf="sheet.description" class="text-gray-700 whitespace-pre-line">{{ sheet.description }}</p>
+            <p><i class="fa-solid fa-calendar-days"></i>{{ sheet.date | date:'dd MMMM yyyy' }}</p>
+            <p *ngIf="sheet.heureDebut"><i class="fa-solid fa-clock"></i>{{ sheet.heureDebut }}<ng-container *ngIf="sheet.heureFin"> - {{ sheet.heureFin }}</ng-container></p>
+            <p *ngIf="sheet.lieu"><i class="fa-solid fa-location-dot"></i>{{ sheet.lieu }}</p>
+            <p><i class="fa-solid fa-tag"></i>{{ sheet.categorie || 'Général' }}</p>
+            <p><i class="fa-solid" [ngClass]="sheet.statutAuto ? 'fa-wand-magic-sparkles' : 'fa-hand-pointer'"></i>{{ sheet.statutAuto ? 'Statut automatique : calculé à partir de la date' : 'Statut choisi à la main' }}</p>
+            <p><i class="fa-solid" [ngClass]="publicVisible.has(sheet.statut) ? 'fa-eye' : 'fa-eye-slash'"></i>{{ publicVisible.has(sheet.statut) ? 'Visible sur le site public' : 'Masqué sur le site public' }}</p>
+          </div>
+          <div class="m-actions">
+            <button *ngIf="rbac.hasPermission('events.update')" (click)="sheetAction('edit')" class="m-btn-primary"><i class="fa-solid fa-pen"></i> Modifier</button>
+            <button (click)="sheetAction('view')" class="m-btn-soft"><i class="fa-solid fa-eye"></i> Voir les détails</button>
+            <div class="m-actions-2">
+              <button *ngIf="rbac.hasPermission('events.update')" (click)="sheetAction('toggle')" [ngClass]="sheet.statut !== 'ANNULE' ? 'm-btn-amber' : 'm-btn-blue'">
+                <i class="fa-solid" [ngClass]="sheet.statut !== 'ANNULE' ? 'fa-ban' : 'fa-rotate-left'"></i> {{ sheet.statut !== 'ANNULE' ? 'Annuler' : 'Rétablir' }}
+              </button>
+              <button (click)="sheetAction('select')" class="m-btn-gray"><i class="fa-regular fa-square-check text-sm"></i> {{ isSelected(sheet.id) ? 'Désélectionner' : 'Sélectionner' }}</button>
+              <button *ngIf="rbac.hasPermission('events.delete')" (click)="sheetAction('delete')" class="m-btn-danger"><i class="fa-solid fa-trash text-sm"></i> Supprimer</button>
+            </div>
+          </div>
+        </ng-container>
+      </app-m-sheet>
+
+      <!-- Grille : tablette et ordinateur -->
+      <div *ngIf="!isLoading" class="hidden md:grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         <div *ngFor="let e of evenements" class="relative group bg-white rounded-3xl shadow-lg border border-gray-100 overflow-hidden hover:shadow-2xl hover:scale-[1.02] transition-all duration-300 flex flex-col"
              [class.ring-2]="isSelected(e.id)" [class.ring-red-400]="isSelected(e.id)" [class.bg-red-50]="isSelected(e.id)">
           <input type="checkbox" [checked]="isSelected(e.id)" (change)="toggleSelection(e.id)" class="absolute top-3 right-3 w-4 h-4 cursor-pointer accent-[#022c16] z-10">
@@ -458,6 +523,54 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
       next: (res: any) => { this.evenements = res.data || []; this.total = res.total || this.evenements.length; this.isLoading = false; this.cdr.markForCheck(); },
       error: () => { this.isLoading = false; this.cdr.markForCheck(); }
     });
+  }
+
+  /** Actualiser (téléphone) : vide le cache avant de recharger. */
+  refreshEvenements() {
+    this.adminData.invalidate('evenements');
+    this.loadEvenements();
+    this.loadVisibility();
+  }
+
+  // === Téléphone : recherche, filtres, fiche d'actions ===
+  mSearch = '';
+  mFilterStatut = '';
+  mFilterCategorie = '';
+  mFilterSite = '';
+  sheet: any = null;
+  readonly mSiteOptions = [
+    { value: 'visible', label: 'Visibles sur le site' },
+    { value: 'masque', label: 'Masqués sur le site' },
+  ];
+
+  get mStatutOptions() { return this.statusList.map((s) => ({ value: s, label: this.statutLabel(s) })); }
+
+  get mCategorieOptions() {
+    const cats = Array.from(new Set(this.evenements.map((e: any) => e.categorie || 'Général'))).sort();
+    return cats.map((c) => ({ value: c, label: c }));
+  }
+
+  get mFilteredEvenements(): any[] {
+    const q = this.mSearch.trim().toLowerCase();
+    return this.evenements.filter((e: any) =>
+      (!this.mFilterStatut || e.statut === this.mFilterStatut) &&
+      (!this.mFilterCategorie || (e.categorie || 'Général') === this.mFilterCategorie) &&
+      (!this.mFilterSite || (this.mFilterSite === 'visible') === this.publicVisible.has(e.statut)) &&
+      (!q || [e.titre, e.description, e.lieu, e.categorie].some((v) => String(v || '').toLowerCase().includes(q))));
+  }
+
+  mResetFilters() { this.mSearch = ''; this.mFilterStatut = ''; this.mFilterCategorie = ''; this.mFilterSite = ''; this.cdr.markForCheck(); }
+  openSheet(e: any) { this.sheet = e; this.cdr.markForCheck(); }
+  closeSheet() { this.sheet = null; this.cdr.markForCheck(); }
+  sheetAction(type: 'edit' | 'view' | 'toggle' | 'select' | 'delete') {
+    const e = this.sheet;
+    this.closeSheet();
+    if (!e) return;
+    if (type === 'edit') this.openEditModal(e);
+    else if (type === 'view') this.viewEvenement(e);
+    else if (type === 'toggle') this.toggleStatus(e);
+    else if (type === 'select') this.toggleSelection(e.id);
+    else this.deleteItem(e.id);
   }
 
   /**

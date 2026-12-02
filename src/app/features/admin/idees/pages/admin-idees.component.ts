@@ -7,12 +7,13 @@ import { FormsModule } from '@angular/forms';
 import { AdminDataService } from '../../../../core/services/admin-data.service';
 import { BulkDeleteService } from '../../../../core/services/bulk-delete.service';
 import { BulkActionsBarComponent } from '../../../../shared/components/bulk-actions-bar/bulk-actions-bar.component';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-idees',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, AlertPopupComponent, ConfirmDialogComponent, BulkActionsBarComponent],
+  imports: [CommonModule, FormsModule, AlertPopupComponent, ConfirmDialogComponent, BulkActionsBarComponent, ...MOBILE_KIT],
   template: `
   <div class="animate-fade-in-up max-w-[1600px] mx-auto">
 
@@ -43,8 +44,27 @@ import { BulkActionsBarComponent } from '../../../../shared/components/bulk-acti
     </app-bulk-actions-bar>
 
 
-    <!-- Header -->
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+    <!-- ===== Téléphone : présentation de la page Adhérents ===== -->
+    <app-m-hero icon="fa-lightbulb" title="Boîte à idées" subtitle="Les idées proposées par les citoyens" [loading]="isLoading" (refresh)="refreshData(true)"></app-m-hero>
+    <div class="m-stats">
+      <app-m-stat icon="fa-solid fa-lightbulb" [value]="total" label="Total idées"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-star" tone="amber" [value]="stats.nouvelles" label="Nouvelles"></app-m-stat>
+      <app-m-stat icon="fa-regular fa-circle-check" tone="blue" [value]="stats.validees" label="Validées"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-xmark" tone="red" [value]="stats.rejetees" label="Rejetées"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-thumbs-up" tone="violet" [value]="stats.votes" label="Votes reçus" [extra]="stats.categories + ' catégorie(s)'" [wide]="true"></app-m-stat>
+    </div>
+    <button (click)="action('Nouvelle idée')" class="m-cta"><i class="fa-solid fa-plus"></i> Nouvelle idée</button>
+    <app-m-search [(value)]="searchTerm" placeholder="Rechercher une idée..."></app-m-search>
+    <div class="m-chips chip-scroller">
+      <app-m-chip [primary]="true" icon="fa-solid fa-table-cells-large" label="Tous" allLabel="Tous les statuts" [options]="statutOptions" [(value)]="filterStatut"></app-m-chip>
+      <app-m-chip icon="fa-solid fa-tag" label="Catégorie" allLabel="Toutes les catégories" [options]="categorieOptions" [(value)]="filterCategorie"></app-m-chip>
+      <button *ngIf="searchTerm || filterStatut || filterCategorie" (click)="resetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+        <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+      </button>
+    </div>
+
+    <!-- Header (tablette et ordinateur) -->
+    <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
       <div class="flex items-center gap-4">
         <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
           <i class="fa-solid fa-lightbulb text-[#008d36] text-2xl"></i>
@@ -81,11 +101,49 @@ import { BulkActionsBarComponent } from '../../../../shared/components/bulk-acti
     <!-- Select All Bar -->
     <div *ngIf="!isLoading && idees.length > 0" class="mb-4 flex items-center gap-3 bg-white p-4 rounded-2xl border border-gray-100">
       <input type="checkbox" [checked]="selectedIds.size === idees.length && idees.length > 0" (change)="toggleAllSelection()" class="w-4 h-4 cursor-pointer accent-[#008d36]">
-      <span class="text-sm font-semibold text-gray-600">Selectionner tout ({{ idees.length }})</span>
+      <span class="text-sm font-semibold text-gray-600">Sélectionner tout ({{ idees.length }})</span>
     </div>
 
-    <!-- Cards Grid -->
-    <div *ngIf="!isLoading && idees.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+    <!-- Liste en cartes : téléphone -->
+    <div *ngIf="!isLoading && idees.length > 0" class="m-list mb-8">
+      <app-m-card *ngFor="let idee of filteredIdees" [title]="idee.titre" icon="fa-solid fa-lightbulb"
+        [badge]="statutLabel(idee.statut)" [badgeClass]="getStatutClass(idee.statut)" [selected]="isSelected(idee.id)" (tap)="openSheet(idee)">
+        <p><i class="fa-solid fa-tag"></i><span>{{ idee.categorie || 'Sans catégorie' }}</span></p>
+        <p><i class="fa-solid fa-user"></i><span>{{ idee.auteur || 'Anonyme' }}</span></p>
+        <p><i class="fa-regular fa-calendar"></i><span>{{ idee.createdAt | date:'dd/MM/yyyy à HH:mm' }}</span></p>
+        <p><i class="fa-solid fa-thumbs-up"></i><span>{{ idee.votes || 0 }} vote(s)</span></p>
+      </app-m-card>
+      <div *ngIf="filteredIdees.length === 0" class="m-empty">Aucune idée ne correspond à ces filtres</div>
+    </div>
+
+    <!-- Fiche d'actions : téléphone -->
+    <app-m-sheet [open]="!!sheet" [label]="'Actions pour ' + (sheet?.titre || '')" (closed)="closeSheet()">
+      <ng-container *ngIf="sheet">
+        <div class="m-sheet-head">
+          <div class="m-sheet-avatar"><i class="fa-solid fa-lightbulb"></i></div>
+          <p class="m-sheet-title flex-1 min-w-0">{{ sheet.titre }}</p>
+          <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="getStatutClass(sheet.statut)">{{ statutLabel(sheet.statut) }}</span>
+        </div>
+        <div class="m-sheet-info">
+          <p *ngIf="sheet.description" class="text-gray-700 whitespace-pre-line">{{ sheet.description }}</p>
+          <p><i class="fa-solid fa-tag"></i>{{ sheet.categorie || 'Sans catégorie' }}</p>
+          <p><i class="fa-solid fa-user"></i>{{ sheet.auteur || 'Anonyme' }}</p>
+          <p><i class="fa-regular fa-calendar"></i>Proposée le {{ sheet.createdAt | date:'dd/MM/yyyy à HH:mm' }}</p>
+          <p><i class="fa-solid fa-thumbs-up"></i>{{ sheet.votes || 0 }} vote(s)</p>
+        </div>
+        <div class="m-actions">
+          <button *ngIf="sheet.statut !== 'VALIDEE'" (click)="sheetAction('Approuver')" class="m-btn-primary"><i class="fa-solid fa-check"></i> Approuver</button>
+          <div class="m-actions-2">
+            <button *ngIf="sheet.statut !== 'REJETEE'" (click)="sheetAction('Rejeter')" class="m-btn-amber"><i class="fa-solid fa-xmark"></i> Rejeter</button>
+            <button (click)="sheetAction('Sélectionner')" class="m-btn-gray"><i class="fa-regular fa-square-check text-sm"></i> {{ isSelected(sheet.id) ? 'Désélectionner' : 'Sélectionner' }}</button>
+            <button (click)="sheetAction('Supprimer')" class="m-btn-danger"><i class="fa-solid fa-trash text-sm"></i> Supprimer</button>
+          </div>
+        </div>
+      </ng-container>
+    </app-m-sheet>
+
+    <!-- Cards Grid : tablette et ordinateur -->
+    <div *ngIf="!isLoading && idees.length > 0" class="hidden md:grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
       <div *ngFor="let idee of idees" class="bg-white rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.04)] border border-gray-100 overflow-hidden flex flex-col p-5 group hover:shadow-lg transition-all border-l-[6px] relative"
            [class.border-l-[#008d36]]="!isSelected(idee.id)"
            [class.border-l-red-500]="isSelected(idee.id)"
@@ -262,7 +320,7 @@ export class AdminideesComponent implements OnInit, OnDestroy {
     if (this.confirmActionType === 'delete' && this.confirmActionId) {
       this.isLoading = true;
       this.adminData.deleteEntity('idees', this.confirmActionId).subscribe({
-        next: () => { this.refreshData(); this.showAlert('Idee supprimee'); },
+        next: () => { this.refreshData(true); this.showAlert('Idée supprimée'); },
         error: () => { this.isLoading = false; this.cdr.markForCheck(); this.showAlert('Erreur', 'error'); }
       });
     } else if (this.confirmActionType === 'bulk_delete_selected') {
@@ -300,11 +358,63 @@ export class AdminideesComponent implements OnInit, OnDestroy {
 
   ngOnInit() { this.refreshData(); }
 
-  refreshData() {
+  refreshData(force = false) {
+    if (force) { this.adminData.invalidate('idees'); this.isLoading = true; this.cdr.markForCheck(); }
     this.adminData.getIdees().subscribe({
-      next: (res: any) => { this.idees = res.data; this.total = res.total; this.isLoading = false; },
-      error: () => { this.isLoading = false; }
+      next: (res: any) => { this.idees = res.data || []; this.total = res.total ?? this.idees.length; this.isLoading = false; this.cdr.markForCheck(); },
+      error: () => { this.isLoading = false; this.cdr.markForCheck(); }
     });
+  }
+
+  // === Téléphone : recherche, filtres, statistiques, fiche d'actions ===
+  searchTerm = '';
+  filterStatut = '';
+  filterCategorie = '';
+  sheet: any = null;
+  readonly statutOptions = [
+    { value: 'NOUVELLE', label: 'Nouvelle' },
+    { value: 'A_LETUDE', label: "À l'étude" },
+    { value: 'VALIDEE', label: 'Validée' },
+    { value: 'REJETEE', label: 'Rejetée' },
+  ];
+
+  statutLabel(s: string): string {
+    return this.statutOptions.find((o) => o.value === s)?.label || (s || '').replace(/_/g, ' ');
+  }
+
+  get categorieOptions() {
+    const cats = Array.from(new Set(this.idees.map((i: any) => i.categorie).filter(Boolean))).sort();
+    return cats.map((c) => ({ value: c, label: c }));
+  }
+
+  get filteredIdees(): any[] {
+    const q = this.searchTerm.trim().toLowerCase();
+    return this.idees.filter((i: any) =>
+      (!this.filterStatut || i.statut === this.filterStatut) &&
+      (!this.filterCategorie || i.categorie === this.filterCategorie) &&
+      (!q || [i.titre, i.description, i.auteur, i.categorie].some((v) => String(v || '').toLowerCase().includes(q))));
+  }
+
+  get stats() {
+    const count = (st: string) => this.idees.filter((i: any) => i.statut === st).length;
+    return {
+      nouvelles: count('NOUVELLE'),
+      validees: count('VALIDEE'),
+      rejetees: count('REJETEE'),
+      votes: this.idees.reduce((n: number, i: any) => n + (Number(i.votes) || 0), 0),
+      categories: new Set(this.idees.map((i: any) => i.categorie).filter(Boolean)).size,
+    };
+  }
+
+  resetFilters() { this.searchTerm = ''; this.filterStatut = ''; this.filterCategorie = ''; this.cdr.markForCheck(); }
+  openSheet(idee: any) { this.sheet = idee; this.cdr.markForCheck(); }
+  closeSheet() { this.sheet = null; this.cdr.markForCheck(); }
+  sheetAction(type: string) {
+    const idee = this.sheet;
+    this.closeSheet();
+    if (!idee) return;
+    if (type === 'Sélectionner') this.toggleSelection(idee.id);
+    else this.action(type, idee.id);
   }
 
   getStatutClass(s: string): string {
@@ -323,10 +433,10 @@ export class AdminideesComponent implements OnInit, OnDestroy {
       this.showModal = true;
     } else if (id && type === 'Approuver') {
       this.isLoading = true;
-      this.adminData.updateEntity('idees', id, { statut: 'VALIDEE' }).subscribe(() => this.refreshData());
+      this.adminData.updateEntity('idees', id, { statut: 'VALIDEE' }).subscribe({ next: () => this.refreshData(true), error: () => { this.isLoading = false; this.cdr.markForCheck(); this.showAlert('Erreur', 'error'); } });
     } else if (id && type === 'Rejeter') {
       this.isLoading = true;
-      this.adminData.updateEntity('idees', id, { statut: 'REJETEE' }).subscribe(() => this.refreshData());
+      this.adminData.updateEntity('idees', id, { statut: 'REJETEE' }).subscribe({ next: () => this.refreshData(true), error: () => { this.isLoading = false; this.cdr.markForCheck(); this.showAlert('Erreur', 'error'); } });
     } else if (id && type === 'Supprimer') {
       this.openConfirm('Supprimer cette idée ?', 'Voulez-vous vraiment supprimer définitivement cette idée ?', 'delete', id);
     }
@@ -346,7 +456,7 @@ export class AdminideesComponent implements OnInit, OnDestroy {
       statut: 'NOUVELLE',
       votes: 0,
       createdAt: new Date().toISOString()
-    }).subscribe(() => this.refreshData());
+    }).subscribe({ next: () => this.refreshData(true), error: () => { this.isLoading = false; this.cdr.markForCheck(); this.showAlert('Erreur', 'error'); } });
   }
 
   ngOnDestroy() {

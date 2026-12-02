@@ -12,12 +12,13 @@ import { CloudinaryUploadService } from '../../../../core/services/cloudinary-up
 import { BackgroundSaveService, BackgroundFile, BackgroundJob } from '../../../../core/services/background-save.service';
 
 import { PublicVisibilityComponent } from '../../../../shared/components/public-visibility/public-visibility.component';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-sondages',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, AlertPopupComponent, ConfirmDialogComponent, BulkActionsBarComponent, PublicVisibilityComponent],
+  imports: [CommonModule, FormsModule, AlertPopupComponent, ConfirmDialogComponent, BulkActionsBarComponent, PublicVisibilityComponent, ...MOBILE_KIT],
   template: `
   <div class="animate-fade-in-up max-w-[1600px] mx-auto">
 
@@ -47,8 +48,27 @@ import { PublicVisibilityComponent } from '../../../../shared/components/public-
       (clear)="clearSelection()">
     </app-bulk-actions-bar>
 
-<!-- Header -->
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+<!-- ===== Téléphone : présentation de la page Adhérents ===== -->
+    <app-m-hero icon="fa-chart-bar" title="Sondages" subtitle="Consulter les citoyens" [loading]="isLoading" (refresh)="refreshData(true)"></app-m-hero>
+    <div class="m-stats">
+      <app-m-stat icon="fa-solid fa-chart-bar" [value]="total" label="Total sondages"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-circle-dot" tone="blue" [value]="mStats.actifs" label="Actifs"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-circle-xmark" tone="gray" [value]="mStats.clos" label="Clôturés"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-users" tone="violet" [value]="mStats.participants" label="Participants"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-square-poll-vertical" tone="amber" [value]="mStats.moyenne" label="Participants en moyenne par sondage" [extra]="mStats.options + ' option(s)'" [wide]="true"></app-m-stat>
+    </div>
+    <button *ngIf="rbac.hasPermission('sondages.create')" (click)="action('Créer un sondage')" class="m-cta"><i class="fa-solid fa-plus"></i> Créer un sondage</button>
+    <app-m-search [(value)]="searchTerm" placeholder="Rechercher un sondage..."></app-m-search>
+    <div class="m-chips chip-scroller">
+      <app-m-chip [primary]="true" icon="fa-solid fa-table-cells-large" label="Tous" allLabel="Tous les statuts" [options]="statutOptions" [(value)]="filterStatut"></app-m-chip>
+      <app-m-chip icon="fa-solid fa-users" label="Participation" allLabel="Toute participation" [options]="participationOptions" [(value)]="filterParticipation"></app-m-chip>
+      <button *ngIf="searchTerm || filterStatut || filterParticipation" (click)="resetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+        <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+      </button>
+    </div>
+
+<!-- Header (tablette et ordinateur) -->
+    <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
       <div class="flex items-center gap-4">
         <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
           <i class="fa-solid fa-chart-bar text-[#008d36] text-2xl"></i>
@@ -91,8 +111,52 @@ import { PublicVisibilityComponent } from '../../../../shared/components/public-
       <span class="text-sm font-semibold text-gray-600">Sélectionner tout ({{ sondages.length }})</span>
     </div>
 
-    <!-- Cards Grid -->
-    <div *ngIf="!isLoading && sondages.length > 0" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+    <!-- Liste en cartes : téléphone -->
+    <div *ngIf="!isLoading && sondages.length > 0" class="m-list mb-8">
+      <app-m-card *ngFor="let s of filteredSondages; trackBy: trackById" [title]="s.question" [image]="s.imageUrl || null" icon="fa-solid fa-chart-bar"
+        [avatarClass]="s.statut === 'ACTIF' ? '' : 'bg-gray-400'"
+        [badge]="statutLabel(s.statut)" [badgeClass]="statutClass(s.statut)" [selected]="isSelected(s.id)" (tap)="openSheet(s)">
+        <p><i class="fa-solid fa-users"></i><span>{{ s.participants || 0 }} participants</span></p>
+        <p *ngIf="leader(s) as top"><i class="fa-solid fa-trophy"></i><span>En tête : {{ top.texte }} ({{ getPct(top.votes, s.participants) }}%)</span></p>
+        <p><i class="fa-regular fa-calendar"></i><span>Créé le {{ s.createdAt | date:'dd/MM/yyyy' }}</span></p>
+      </app-m-card>
+      <div *ngIf="filteredSondages.length === 0" class="m-empty">Aucun sondage ne correspond à ces filtres</div>
+    </div>
+
+    <!-- Fiche d'actions : téléphone -->
+    <app-m-sheet [open]="!!sheet" [label]="'Actions pour ' + (sheet?.question || '')" (closed)="closeSheet()">
+      <ng-container *ngIf="sheet">
+        <img *ngIf="sheet.imageUrl" [src]="sheet.imageUrl" alt="Image du sondage" class="w-full h-32 object-cover rounded-2xl mb-4">
+        <div class="m-sheet-head">
+          <div class="m-sheet-avatar" [ngClass]="{'bg-none bg-gray-400': sheet.statut !== 'ACTIF'}"><i class="fa-solid fa-chart-bar"></i></div>
+          <p class="m-sheet-title flex-1 min-w-0">{{ sheet.question }}</p>
+          <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="statutClass(sheet.statut)">{{ statutLabel(sheet.statut) }}</span>
+        </div>
+        <div class="m-sheet-info">
+          <p><i class="fa-solid fa-users"></i>{{ sheet.participants || 0 }} participants</p>
+          <p><i class="fa-regular fa-calendar"></i>Créé le {{ sheet.createdAt | date:'dd/MM/yyyy' }}</p>
+          <div *ngFor="let option of sheet.options; trackBy: trackByOptionId" class="pt-1">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="font-bold text-gray-700 min-w-0 break-words">{{ option.texte }}</span>
+              <span class="shrink-0"><b class="text-gray-900">{{ option.votes }}</b> ({{ getPct(option.votes, sheet.participants) }}%)</span>
+            </div>
+            <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+              <div class="h-full rounded-full" [ngClass]="sheet.statut === 'ACTIF' ? 'bg-[#008d36]' : 'bg-gray-400'" [style.width]="getPct(option.votes, sheet.participants) + '%'"></div>
+            </div>
+          </div>
+        </div>
+        <div class="m-actions">
+          <button *ngIf="sheet.statut === 'ACTIF' && rbac.hasPermission('sondages.update')" (click)="sheetAction('Clôturer')" class="m-btn-primary"><i class="fa-solid fa-lock"></i> Clôturer</button>
+          <div class="m-actions-2">
+            <button (click)="sheetAction('Sélectionner')" class="m-btn-gray" [class.col-span-2]="!rbac.hasPermission('sondages.delete')"><i class="fa-regular fa-square-check text-sm"></i> {{ isSelected(sheet.id) ? 'Désélectionner' : 'Sélectionner' }}</button>
+            <button *ngIf="rbac.hasPermission('sondages.delete')" (click)="sheetAction('Supprimer')" class="m-btn-danger"><i class="fa-solid fa-trash text-sm"></i> Supprimer</button>
+          </div>
+        </div>
+      </ng-container>
+    </app-m-sheet>
+
+    <!-- Cards Grid : tablette et ordinateur -->
+    <div *ngIf="!isLoading && sondages.length > 0" class="hidden md:grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
       <div *ngFor="let s of sondages; trackBy: trackById" 
            class="relative bg-white rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.04)] border-y border-r border-y-gray-100 border-r-gray-100 p-0 transition-all border-l-[6px] overflow-hidden flex flex-col"
            [class.bg-red-50]="isSelected(s.id)"
@@ -321,7 +385,8 @@ export class AdminsondagesComponent implements OnInit, OnDestroy {
     this.restoreFromJob(this.bgSave.takeEditRequest('sondages'));
   }
 
-  refreshData() {
+  refreshData(force = false) {
+    if (force) { this.adminData.invalidate('sondages'); this.isLoading = true; this.cdr.markForCheck(); }
     this.adminData.getSondages().pipe(
       takeUntil(this.destroy$)
     ).subscribe({
@@ -336,6 +401,66 @@ export class AdminsondagesComponent implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  // === Téléphone : recherche, filtres, statistiques, fiche d'actions ===
+  searchTerm = '';
+  filterStatut = '';
+  filterParticipation = '';
+  sheet: any = null;
+  readonly participationOptions = [
+    { value: 'AVEC', label: 'Avec participants' },
+    { value: 'SANS', label: 'Sans participant' },
+  ];
+
+  statutLabel(st: string): string {
+    if (st === 'ACTIF') return 'Actif';
+    if (st === 'CLOS') return 'Clôturé';
+    return (st || '').replace(/_/g, ' ');
+  }
+
+  statutClass(st: string): string { return st === 'ACTIF' ? 'bg-[#e6f3eb] text-[#008d36]' : 'bg-gray-100 text-gray-500'; }
+
+  get statutOptions() {
+    const sts = Array.from(new Set(['ACTIF', 'CLOS', ...(this.sondages || []).map((s: any) => s.statut).filter(Boolean)]));
+    return sts.map((st) => ({ value: st, label: this.statutLabel(st) }));
+  }
+
+  /** Option en tête (null s'il n'y a encore aucun vote). */
+  leader(s: any): any {
+    const opts = (s.options || []).filter((o: any) => (Number(o.votes) || 0) > 0);
+    return opts.length ? opts.reduce((a: any, b: any) => (Number(b.votes) > Number(a.votes) ? b : a)) : null;
+  }
+
+  get filteredSondages(): any[] {
+    const q = this.searchTerm.trim().toLowerCase();
+    return (this.sondages || []).filter((s: any) =>
+      (!this.filterStatut || s.statut === this.filterStatut) &&
+      (!this.filterParticipation || (this.filterParticipation === 'AVEC') === ((Number(s.participants) || 0) > 0)) &&
+      (!q || [s.question, ...(s.options || []).map((o: any) => o.texte)].some((v) => String(v || '').toLowerCase().includes(q))));
+  }
+
+  get mStats() {
+    const list = this.sondages || [];
+    const participants = list.reduce((n: number, s: any) => n + (Number(s.participants) || 0), 0);
+    return {
+      actifs: list.filter((s: any) => s.statut === 'ACTIF').length,
+      clos: list.filter((s: any) => s.statut !== 'ACTIF').length,
+      participants,
+      moyenne: list.length ? Math.round(participants / list.length) : 0,
+      options: list.reduce((n: number, s: any) => n + (s.options?.length || 0), 0),
+    };
+  }
+
+  resetFilters() { this.searchTerm = ''; this.filterStatut = ''; this.filterParticipation = ''; this.cdr.markForCheck(); }
+  openSheet(s: any) { this.sheet = s; this.cdr.markForCheck(); }
+  closeSheet() { this.sheet = null; this.cdr.markForCheck(); }
+  sheetAction(type: string) {
+    const s = this.sheet;
+    this.closeSheet();
+    if (!s) return;
+    if (type === 'Sélectionner') this.toggleSelection(s.id);
+    else this.action(type, s.id);
   }
 
   trackById(index: number, item: any): string {

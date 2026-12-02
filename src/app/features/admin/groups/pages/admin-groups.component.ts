@@ -4,12 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { GroupService, GroupItem, AdherentItem } from '../../../../core/services/group.service';
 import { AdminDataService } from '../../../../core/services/admin-data.service';
 import { AlertPopupComponent, AlertType } from '../../../../shared/components/alert-popup/alert-popup.component';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-groups',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, AlertPopupComponent],
+  imports: [CommonModule, FormsModule, AlertPopupComponent, ...MOBILE_KIT],
   template: `
     <div class="animate-fade-in-up max-w-[1200px] mx-auto pb-12">
       <!-- Alert Popup -->
@@ -20,8 +21,62 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
         (close)="showAlertPopup = false">
       </app-alert-popup>
 
-      <!-- Header Section -->
-      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+      <!-- ===== Téléphone : présentation de la page Adhérents ===== -->
+      <app-m-hero icon="fa-users-rectangle" title="Groupes & Segments" subtitle="Quartiers, cellules, commissions pour cibler vos notifications" [loading]="isLoading" (refresh)="loadGroups()"></app-m-hero>
+      <div class="m-stats">
+        <app-m-stat icon="fa-solid fa-users-rectangle" [value]="groups.length" label="Total groupes"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-circle-check" tone="blue" [value]="groupStats.actifs" label="Actifs"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-ban" tone="red" [value]="groupStats.inactifs" label="Inactifs"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-users" tone="violet" [value]="groupStats.membres" label="Membres affectés"></app-m-stat>
+      </div>
+      <button (click)="openCreateModal()" class="m-cta"><i class="fa-solid fa-plus"></i> Créer un groupe</button>
+      <app-m-search [(value)]="searchTerm" placeholder="Rechercher un groupe..."></app-m-search>
+      <div class="m-chips chip-scroller">
+        <app-m-chip [primary]="true" icon="fa-solid fa-table-cells-large" label="Tous" allLabel="Tous les statuts" [options]="statutOptions" [(value)]="filterStatut"></app-m-chip>
+        <app-m-chip icon="fa-solid fa-tag" label="Type" allLabel="Tous les types" [options]="typeOptions" [(value)]="filterType"></app-m-chip>
+        <button *ngIf="searchTerm || filterStatut || filterType" (click)="resetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+          <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+        </button>
+      </div>
+
+      <!-- Liste en cartes : téléphone -->
+      <div *ngIf="isLoading" class="md:hidden m-empty"><i class="fa-solid fa-spinner animate-spin mr-2"></i>Chargement des groupes...</div>
+      <div *ngIf="!isLoading" class="m-list">
+        <app-m-card *ngFor="let g of filteredGroups" [title]="g.name" icon="fa-solid fa-users"
+          [badge]="g.status || 'ACTIF'" [badgeClass]="g.status !== 'INACTIF' ? 'bg-[#e6f3eb] text-[#0b7a35]' : 'bg-red-50 text-red-600'" (tap)="openSheet(g)">
+          <p><i class="fa-solid fa-tag"></i><span>{{ typeLabel(g.type) }}</span></p>
+          <p><i class="fa-solid fa-users"></i><span>{{ g._count?.GroupMember || 0 }} membre(s)</span></p>
+          <p *ngIf="g.description"><i class="fa-solid fa-align-left"></i><span class="line-clamp-1">{{ g.description }}</span></p>
+        </app-m-card>
+        <div *ngIf="groups.length === 0" class="m-empty">Aucun groupe créé.</div>
+        <div *ngIf="groups.length > 0 && filteredGroups.length === 0" class="m-empty">Aucun groupe ne correspond à ces filtres</div>
+      </div>
+
+      <!-- Fiche d'actions : téléphone -->
+      <app-m-sheet [open]="!!sheet" [label]="'Actions pour ' + (sheet?.name || '')" (closed)="closeSheet()">
+        <ng-container *ngIf="sheet">
+          <div class="m-sheet-head">
+            <div class="m-sheet-avatar"><i class="fa-solid fa-users"></i></div>
+            <p class="m-sheet-title flex-1 min-w-0">{{ sheet.name }}</p>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="sheet.status !== 'INACTIF' ? 'bg-[#e6f3eb] text-[#0b7a35]' : 'bg-red-50 text-red-600'">{{ sheet.status || 'ACTIF' }}</span>
+          </div>
+          <div class="m-sheet-info">
+            <p class="text-gray-700 whitespace-pre-line">{{ sheet.description || 'Aucune description' }}</p>
+            <p><i class="fa-solid fa-tag"></i>{{ typeLabel(sheet.type) }}</p>
+            <p><i class="fa-solid fa-users"></i>{{ sheet._count?.GroupMember || 0 }} membre(s)</p>
+            <p *ngIf="sheet.createdAt"><i class="fa-regular fa-calendar"></i>Créé le {{ sheet.createdAt | date:'dd/MM/yyyy' }}</p>
+          </div>
+          <div class="m-actions">
+            <button (click)="sheetAction('members')" class="m-btn-primary"><i class="fa-solid fa-user-plus"></i> Gérer les membres</button>
+            <button (click)="sheetAction('status')" [ngClass]="sheet.status !== 'INACTIF' ? 'm-btn-amber' : 'm-btn-soft'">
+              <i class="fa-solid" [ngClass]="sheet.status !== 'INACTIF' ? 'fa-ban' : 'fa-check-circle'"></i> {{ sheet.status !== 'INACTIF' ? 'Désactiver' : 'Activer' }}
+            </button>
+          </div>
+        </ng-container>
+      </app-m-sheet>
+
+      <!-- Header Section (tablette et ordinateur) -->
+      <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
         <div class="flex items-center gap-4">
           <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
             <i class="fa-solid fa-users-rectangle text-[#008d36] text-2xl"></i>
@@ -40,8 +95,8 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
         </button>
       </div>
 
-      <!-- Groups List -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <!-- Groups List (tablette et ordinateur) -->
+      <div class="hidden md:grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <div *ngIf="isLoading" class="col-span-full py-12 text-center text-gray-400">
           <i class="fa-solid fa-spinner animate-spin text-2xl text-[#008d36] mb-2 block"></i>
           Chargement des groupes...
@@ -278,6 +333,52 @@ export class AdminGroupsComponent implements OnInit {
         this.triggerAlert('Erreur lors du changement de statut', 'error');
       }
     });
+  }
+
+  // === Téléphone : recherche, filtres, statistiques, fiche d'actions ===
+  searchTerm = '';
+  filterStatut = '';
+  filterType = '';
+  sheet: GroupItem | null = null;
+  readonly statutOptions = [
+    { value: 'ACTIF', label: 'Actifs' },
+    { value: 'INACTIF', label: 'Inactifs' },
+  ];
+  private readonly typeLabels: Record<string, string> = { QUARTIER: 'Quartier', CELLULE: 'Cellule', COMMISSION: 'Commission', AUTRE: 'Autre' };
+
+  typeLabel(t: string): string { return this.typeLabels[t] || t || '—'; }
+
+  get typeOptions() {
+    const types = Array.from(new Set(this.groups.map(g => g.type).filter(Boolean))).sort();
+    return types.map(t => ({ value: t, label: this.typeLabel(t) }));
+  }
+
+  get groupStats() {
+    const inactifs = this.groups.filter(g => g.status === 'INACTIF').length;
+    return {
+      actifs: this.groups.length - inactifs,
+      inactifs,
+      membres: this.groups.reduce((n, g) => n + (g._count?.GroupMember || 0), 0),
+    };
+  }
+
+  get filteredGroups(): GroupItem[] {
+    const q = this.searchTerm.trim().toLowerCase();
+    return this.groups.filter(g =>
+      (!this.filterStatut || (g.status || 'ACTIF') === this.filterStatut) &&
+      (!this.filterType || g.type === this.filterType) &&
+      (!q || [g.name, g.description, g.type].some(v => String(v || '').toLowerCase().includes(q))));
+  }
+
+  resetFilters() { this.searchTerm = ''; this.filterStatut = ''; this.filterType = ''; this.cdr.markForCheck(); }
+  openSheet(g: GroupItem) { this.sheet = g; this.cdr.markForCheck(); }
+  closeSheet() { this.sheet = null; this.cdr.markForCheck(); }
+  sheetAction(type: 'members' | 'status') {
+    const g = this.sheet;
+    this.closeSheet();
+    if (!g) return;
+    if (type === 'members') this.openAssignModal(g);
+    else this.toggleStatus(g);
   }
 
   loadAdherents() {

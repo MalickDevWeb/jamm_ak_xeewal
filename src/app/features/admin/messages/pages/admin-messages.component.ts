@@ -5,13 +5,15 @@ import { BulkActionsBarComponent } from '../../../../shared/components/bulk-acti
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { Subject, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { AdminDataService } from '../../../../core/services/admin-data.service';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-messages',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, AlertPopupComponent, ConfirmDialogComponent, BulkActionsBarComponent],
+  imports: [CommonModule, FormsModule, AlertPopupComponent, ConfirmDialogComponent, BulkActionsBarComponent, ...MOBILE_KIT],
   template: `
   <div class="animate-fade-in-up max-w-[1600px] mx-auto">
 
@@ -44,8 +46,26 @@ import { AdminDataService } from '../../../../core/services/admin-data.service';
       (clear)="clearSelection()">
     </app-bulk-actions-bar>
 
-<!-- Header -->
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+<!-- ===== Téléphone : présentation de la page Adhérents ===== -->
+    <app-m-hero icon="fa-envelope" title="Messages" subtitle="Les messages reçus via le formulaire de contact" [loading]="isLoading" (refresh)="refreshData(true)"></app-m-hero>
+    <div class="m-stats">
+      <app-m-stat icon="fa-solid fa-envelope" [value]="total" label="Total messages"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-envelope-circle-check" tone="amber" [value]="nonLus" label="Non lus"></app-m-stat>
+      <app-m-stat icon="fa-regular fa-envelope-open" tone="blue" [value]="mStats.lus" label="Lus"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-triangle-exclamation" tone="red" [value]="mStats.urgents" label="Urgents"></app-m-stat>
+      <app-m-stat icon="fa-regular fa-calendar" tone="violet" [value]="mStats.semaine" label="Reçus ces 7 derniers jours" [extra]="mStats.avecTel + ' avec téléphone'" [wide]="true"></app-m-stat>
+    </div>
+    <app-m-search [(value)]="searchTerm" placeholder="Rechercher un message..."></app-m-search>
+    <div class="m-chips chip-scroller">
+      <app-m-chip [primary]="true" icon="fa-solid fa-table-cells-large" label="Tous" allLabel="Tous les messages" [options]="etatOptions" [(value)]="filterEtat"></app-m-chip>
+      <app-m-chip icon="fa-solid fa-address-book" label="Contact" allLabel="Tous les contacts" [options]="contactOptions" [(value)]="filterContact"></app-m-chip>
+      <button *ngIf="searchTerm || filterEtat || filterContact" (click)="resetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+        <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+      </button>
+    </div>
+
+<!-- Header (tablette et ordinateur) -->
+    <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
       <div class="flex items-center gap-4">
         <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
           <i class="fa-solid fa-envelope text-[#008d36] text-2xl"></i>
@@ -58,11 +78,15 @@ import { AdminDataService } from '../../../../core/services/admin-data.service';
       <div class="flex items-center gap-3 w-full sm:w-auto">
         <div class="relative w-full sm:w-72">
           <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-          <input type="text" placeholder="Rechercher un message..." class="w-full pl-11 pr-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl text-[13px] font-medium text-gray-900 focus:outline-none focus:border-[#008d36] focus:ring-1 focus:ring-[#008d36] focus:bg-white transition-all">
+          <input type="search" [(ngModel)]="searchTerm" (ngModelChange)="onDesktopFilter()" placeholder="Rechercher un message..." aria-label="Rechercher un message" class="w-full pl-11 pr-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl text-[13px] font-medium text-gray-900 focus:outline-none focus:border-[#008d36] focus:ring-1 focus:ring-[#008d36] focus:bg-white transition-all">
         </div>
-        <button class="px-5 py-2.5 bg-[#e6f3eb] text-[#008d36] rounded-xl text-sm font-bold shadow-sm hover:bg-[#d1e8d9] transition-colors flex items-center gap-2 shrink-0">
-          <i class="fa-solid fa-filter"></i> Filtres
-        </button>
+        <label class="relative shrink-0 px-4 py-2.5 bg-[#e6f3eb] text-[#008d36] rounded-xl text-sm font-bold shadow-sm hover:bg-[#d1e8d9] transition-colors flex items-center gap-2">
+          <i class="fa-solid fa-filter"></i> {{ filterEtat ? etatFilterLabel(filterEtat) : 'Filtres' }}
+          <select [(ngModel)]="filterEtat" (ngModelChange)="onDesktopFilter()" aria-label="Filtrer les messages" class="absolute inset-0 opacity-0 w-full cursor-pointer">
+            <option value="">Tous les messages</option>
+            <option *ngFor="let o of etatOptions" [value]="o.value">{{ o.label }}</option>
+          </select>
+        </label>
       </div>
     </div>
 
@@ -89,9 +113,50 @@ import { AdminDataService } from '../../../../core/services/admin-data.service';
       <span class="text-sm font-semibold text-gray-600">Sélectionner tout ({{ messages.length }})</span>
     </div>
 
-    <!-- Cards Grid -->
-    <div *ngIf="!isLoading && messages.length > 0" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 mb-8">
-      <div *ngFor="let m of messages; trackBy: trackById"
+    <!-- Liste en cartes : téléphone -->
+    <div *ngIf="!isLoading && messages.length > 0" class="m-list mb-8">
+      <app-m-card *ngFor="let m of filteredMessages; trackBy: trackById" [title]="m.nom" [letter]="m.nom"
+        [avatarClass]="m.lu ? 'bg-gray-400' : ''"
+        [badge]="etatLabel(m)" [badgeClass]="getCardStyle(m).badgeClass" [selected]="isSelected(m.id)" (tap)="openSheet(m)">
+        <p class="font-semibold text-gray-700"><i class="fa-regular fa-comment-dots"></i><span>{{ m.sujet }}</span></p>
+        <p *ngIf="m.telephone"><i class="fa-solid fa-phone"></i><span>{{ m.telephone }}</span></p>
+        <p *ngIf="m.email"><i class="fa-regular fa-envelope"></i><span>{{ m.email }}</span></p>
+        <p><i class="fa-regular fa-calendar"></i><span>{{ m.createdAt | date:'dd/MM/yyyy à HH:mm' }}</span></p>
+      </app-m-card>
+      <div *ngIf="filteredMessages.length === 0" class="m-empty">Aucun message ne correspond à ces filtres</div>
+    </div>
+
+    <!-- Fiche d'actions : téléphone -->
+    <app-m-sheet [open]="!!sheet" [label]="'Message de ' + (sheet?.nom || '')" (closed)="closeSheet()">
+      <ng-container *ngIf="sheet">
+        <div class="m-sheet-head">
+          <div class="m-sheet-avatar">{{ (sheet.nom || '?').charAt(0) | uppercase }}</div>
+          <div class="min-w-0 flex-1">
+            <p class="m-sheet-title">{{ sheet.nom }}</p>
+            <p class="text-[12px] text-gray-500">{{ sheet.createdAt | date:'dd/MM/yyyy à HH:mm' }}</p>
+          </div>
+          <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="getCardStyle(sheet).badgeClass">{{ etatLabel(sheet) }}</span>
+        </div>
+        <div class="m-sheet-info">
+          <a *ngIf="sheet.telephone" [href]="'tel:' + sheet.telephone" class="font-semibold text-[#0b7a35]"><i class="fa-solid fa-phone"></i>{{ sheet.telephone }}</a>
+          <a *ngIf="sheet.email" [href]="'mailto:' + sheet.email" class="font-semibold text-[#0b7a35] break-all"><i class="fa-regular fa-envelope"></i>{{ sheet.email }}</a>
+          <p class="font-black text-gray-900"><i class="fa-regular fa-comment-dots"></i>Sujet : {{ sheet.sujet }}</p>
+          <p class="text-gray-700 whitespace-pre-wrap leading-relaxed">{{ sheet.contenu }}</p>
+        </div>
+        <div class="m-actions">
+          <button (click)="sheetAction('Répondre')" class="m-btn-primary"><i class="fa-solid fa-reply"></i> Répondre</button>
+          <div class="m-actions-2">
+            <button (click)="sheetAction('Voir')" class="m-btn-soft"><i class="fa-solid fa-eye text-sm"></i> Voir</button>
+            <button (click)="sheetAction('Sélectionner')" class="m-btn-gray"><i class="fa-regular fa-square-check text-sm"></i> {{ isSelected(sheet.id) ? 'Désélectionner' : 'Sélectionner' }}</button>
+            <button (click)="sheetAction('Supprimer')" class="m-btn-danger col-span-2"><i class="fa-solid fa-trash text-sm"></i> Supprimer</button>
+          </div>
+        </div>
+      </ng-container>
+    </app-m-sheet>
+
+    <!-- Cards Grid : tablette et ordinateur -->
+    <div *ngIf="!isLoading && messages.length > 0" class="hidden md:grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 mb-8">
+      <div *ngFor="let m of filteredMessages; trackBy: trackById"
            class="relative bg-white rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.04)] border-y border-r border-y-gray-100 border-r-gray-100 overflow-hidden flex flex-col p-5 group hover:shadow-lg transition-all border-l-[6px] hover:-translate-y-1"
            [class.bg-red-50]="isSelected(m.id)"
            [ngClass]="isSelected(m.id) ? 'border-l-red-500' : getCardStyle(m).borderClass">
@@ -277,7 +342,8 @@ export class AdminmessagesComponent implements OnInit, OnDestroy {
 
   ngOnInit() { this.refreshData(); }
 
-  refreshData() {
+  refreshData(force = false) {
+    if (force) { this.adminData.invalidate('messages'); this.isLoading = true; this.cdr.markForCheck(); }
     this.adminData.getMessages().pipe(
       takeUntil(this.destroy$)
     ).subscribe({
@@ -300,6 +366,63 @@ export class AdminmessagesComponent implements OnInit, OnDestroy {
   }
 
   selectedMessage: any = null;
+
+  // === Téléphone : recherche, filtres, statistiques, fiche d'actions ===
+  searchTerm = '';
+  filterEtat = '';
+  filterContact = '';
+  sheet: any = null;
+  readonly etatOptions = [
+    { value: 'NON_LU', label: 'Non lus' },
+    { value: 'LU', label: 'Lus' },
+    { value: 'URGENT', label: 'Urgents' },
+  ];
+  readonly contactOptions = [
+    { value: 'TEL', label: 'Avec téléphone' },
+    { value: 'EMAIL', label: 'Avec e-mail' },
+  ];
+
+  etatLabel(m: any): string { return m.lu ? 'Lu' : (this.isUrgent(m) ? 'Urgent' : 'Non lu'); }
+
+  get filteredMessages(): any[] {
+    const q = this.searchTerm.trim().toLowerCase();
+    return (this.messages || []).filter((m: any) =>
+      (!this.filterEtat || (this.filterEtat === 'LU' && m.lu) || (this.filterEtat === 'NON_LU' && !m.lu) || (this.filterEtat === 'URGENT' && this.isUrgent(m))) &&
+      (!this.filterContact || (this.filterContact === 'TEL' && !!m.telephone) || (this.filterContact === 'EMAIL' && !!m.email)) &&
+      (!q || [m.nom, m.email, m.telephone, m.sujet, m.contenu].some((v) => String(v || '').toLowerCase().includes(q))));
+  }
+
+  get mStats() {
+    const list = this.messages || [];
+    const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+    return {
+      lus: list.filter((m: any) => m.lu).length,
+      urgents: list.filter((m: any) => this.isUrgent(m)).length,
+      semaine: list.filter((m: any) => m.createdAt && new Date(m.createdAt).getTime() >= weekAgo).length,
+      avecTel: list.filter((m: any) => !!m.telephone).length,
+    };
+  }
+
+  onDesktopFilter() { this.cdr.markForCheck(); }
+  etatFilterLabel(v: string) { return this.etatOptions.find((o: any) => o.value === v)?.label || v; }
+  resetFilters() { this.searchTerm = ''; this.filterEtat = ''; this.filterContact = ''; this.cdr.markForCheck(); }
+
+  /** Ouvrir la fiche = lire le message : il est marqué lu, comme avec « Voir » sur ordinateur. */
+  openSheet(m: any) {
+    this.sheet = m;
+    if (!m.lu) this.action('Marquer lu', m.id);
+    this.cdr.markForCheck();
+  }
+  closeSheet() { this.sheet = null; this.cdr.markForCheck(); }
+  sheetAction(type: string) {
+    const m = this.sheet;
+    if (!m) return;
+    if (type === 'Répondre') { this.action('Répondre', m.id); return; }
+    this.closeSheet();
+    if (type === 'Sélectionner') this.toggleSelection(m.id);
+    else if (type === 'Voir') this.openMessage(m);
+    else this.action(type, m.id);
+  }
 
   isUrgent(m: any): boolean {
     const s = (m.sujet || '').toLowerCase();
@@ -338,6 +461,7 @@ export class AdminmessagesComponent implements OnInit, OnDestroy {
 
   closeModal() {
     this.selectedMessage = null;
+    this.cdr.markForCheck();
   }
 
   action(type: string, id: string) {
