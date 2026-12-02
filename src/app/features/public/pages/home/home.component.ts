@@ -15,6 +15,8 @@ import { PublicDataService } from '../../../../core/services/public-data.service
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
 
+import { mediaPreviewVideo } from '../../../../shared/utils/media-thumbnail';
+
 @Component({
   selector: 'app-home',
   standalone: true,
@@ -93,12 +95,35 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
                 }
                 this.cdr.markForCheck();
               }
+            },
+            error: (err: any) => {
+              // Le serveur refuse définitivement cette carte (jeton invalide ou adhérent supprimé) :
+              // elle ne doit plus s'afficher sur cet appareil. Une panne réseau ou serveur, elle, ne l'efface pas.
+              const adherentGone = err?.status === 404 && err?.error?.success === false;
+              if (err?.status === 401 || err?.status === 403 || adherentGone) this.forgetAdherentCard();
             }
           });
         }
       } catch (e) {
         console.error('Error parsing adherent data');
       }
+    }
+  }
+
+  /** Retire la carte de membre enregistrée sur cet appareil (et le jeton citoyen associé). */
+  forgetAdherentCard() {
+    localStorage.removeItem('current_adherent');
+    localStorage.removeItem('citizen_token');
+    localStorage.removeItem('citizen_user');
+    this.currentAdherent = null;
+    this.cdr.markForCheck();
+  }
+
+  /** Bouton « Ce n'est pas ma carte » : utile sur un téléphone partagé ou après une inscription faite pour quelqu'un d'autre. */
+  removeAdherentCard() {
+    const nom = [this.currentAdherent?.prenom, this.currentAdherent?.nom].filter(Boolean).join(' ') || 'cette personne';
+    if (confirm(`Retirer la carte de ${nom} de cet appareil ?\n\nL'adhésion n'est pas supprimée : la carte ne s'affichera simplement plus ici.`)) {
+      this.forgetAdherentCard();
     }
   }
 
@@ -163,6 +188,11 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.qrTargetUrl = target;
     const encoded = encodeURIComponent(target);
     this.qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&color=022c16&bgcolor=ffffff&margin=10&data=${encoded}`;
+  }
+
+  /** Activité sans photo : vidéo dont le navigateur affiche une image (Cloudinary refuse d'en produire une). */
+  previewVideo(activite: any): string | null {
+    return mediaPreviewVideo(activite?.mediaUrl);
   }
 
   getMediaUrl(activite: any): string {
