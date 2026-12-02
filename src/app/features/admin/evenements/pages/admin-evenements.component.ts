@@ -17,10 +17,10 @@ import { environment } from '../../../../../environments/environment';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, FormsModule, ConfirmDialogComponent, AlertPopupComponent, BulkActionsBarComponent],
   template: `
-    <div class="animate-fade-in-up min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 p-6">
-      <div class="flex items-center justify-between mb-8">
+    <div class="animate-fade-in-up min-h-screen md:bg-gradient-to-br md:from-gray-50 md:to-gray-100 md:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-6 md:mb-8">
         <div>
-          <h2 class="text-4xl font-black text-gray-900 flex items-center gap-3">
+          <h2 class="text-3xl md:text-4xl font-black text-gray-900 flex items-center gap-3">
             <i class="fa-solid fa-calendar-days text-3xl text-[#022c16]"></i>
             Agenda
           </h2>
@@ -30,6 +30,39 @@ import { environment } from '../../../../../environments/environment';
           <i class="fa-solid fa-plus text-lg"></i>
           <span>Nouvel événement</span>
         </button>
+      </div>
+
+      <!-- Visibilité sur le site public (réglée par l'admin) -->
+      <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 mb-6">
+        <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-[16px] font-black text-gray-900 flex items-center gap-2"><i class="fa-solid fa-eye text-[#008d36]"></i> Visibilité sur le site public</h3>
+            <p class="text-[13px] text-gray-500 mt-0.5">Choisissez les statuts d'événements que les visiteurs peuvent voir (page d'accueil et Agenda). Les événements des statuts décochés restent dans l'admin mais disparaissent du site.</p>
+          </div>
+          <span *ngIf="visibilityDirty" class="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full shrink-0">Modification non enregistrée</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button *ngFor="let st of statusList" type="button" (click)="toggleVisibility(st)" [disabled]="!rbac.hasPermission('events.update') || savingVisibility"
+            [attr.aria-pressed]="draftVisible.has(st)"
+            class="px-3.5 py-2 rounded-full text-[13px] font-bold border flex items-center gap-2 transition disabled:cursor-not-allowed"
+            [ngClass]="draftVisible.has(st) ? 'bg-[#e6f3eb] border-[#008d36] text-[#0b7a35]' : 'bg-gray-50 border-gray-200 text-gray-400 line-through'">
+            <i class="fa-solid" [ngClass]="draftVisible.has(st) ? 'fa-eye' : 'fa-eye-slash'"></i>
+            {{ statutLabel(st) }}
+            <span class="text-[11px] font-semibold px-1.5 rounded-full" [ngClass]="draftVisible.has(st) ? 'bg-white text-[#0b7a35]' : 'bg-gray-200 text-gray-500 no-underline'">{{ countByStatus(st) }}</span>
+          </button>
+        </div>
+        <div *ngIf="rbac.hasPermission('events.update')" class="flex flex-wrap items-center justify-between gap-3 mt-4">
+          <p class="text-[12px] text-gray-500">
+            {{ visibleOnSiteCount }} événement(s) visible(s) sur le site · {{ evenements.length - visibleOnSiteCount }} masqué(s)
+          </p>
+          <div class="flex gap-2">
+            <button *ngIf="visibilityDirty" type="button" (click)="resetVisibility()" class="px-4 py-2 rounded-xl text-sm font-bold text-gray-600 bg-gray-100">Annuler</button>
+            <button type="button" (click)="saveVisibility()" [disabled]="!visibilityDirty || savingVisibility"
+              class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-[#022c16] hover:bg-[#008d36] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2">
+              <i class="fa-solid" [ngClass]="savingVisibility ? 'fa-circle-notch fa-spin' : 'fa-check'"></i> Enregistrer la visibilité
+            </button>
+          </div>
+        </div>
       </div>
 
       <div *ngIf="isLoading" class="flex items-center justify-center py-20">
@@ -56,9 +89,10 @@ import { environment } from '../../../../../environments/environment';
              [class.ring-2]="isSelected(e.id)" [class.ring-red-400]="isSelected(e.id)" [class.bg-red-50]="isSelected(e.id)">
           <input type="checkbox" [checked]="isSelected(e.id)" (change)="toggleSelection(e.id)" class="absolute top-3 right-3 w-4 h-4 cursor-pointer accent-[#022c16] z-10">
           <div class="p-6 flex-1 flex flex-col">
-            <div class="flex items-center gap-2 mb-3">
+            <div class="flex flex-wrap items-center gap-2 mb-3 pr-6">
               <span class="bg-gradient-to-r from-purple-100 to-indigo-100 text-purple-700 text-[10px] font-black px-3 py-1.5 rounded-full uppercase tracking-wider">{{ e.categorie || 'Général' }}</span>
               <span class="text-xs text-gray-400">{{ e.date | date:'dd/MM/yyyy' }}</span>
+              <span *ngIf="!publicVisible.has(e.statut)" class="whitespace-nowrap text-[10px] font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full inline-flex items-center gap-1" title="Ce statut est masqué sur le site public"><i class="fa-solid fa-eye-slash"></i> Masqué sur le site</span>
             </div>
             <h3 class="text-xl font-black text-gray-900 mb-2 line-clamp-1">{{ e.titre }}</h3>
             <p *ngIf="e.description" class="text-sm text-gray-600 line-clamp-3 mb-4 flex-1">{{ e.description }}</p>
@@ -162,6 +196,7 @@ import { environment } from '../../../../../environments/environment';
               <div>
                 <label class="block text-[13px] font-bold text-gray-700 mb-1.5">Statut</label>
                 <select [(ngModel)]="formData.statut" class="w-full px-3.5 py-2.5 bg-gray-50/60 border border-gray-200 rounded-xl text-sm text-gray-900 font-medium focus:bg-white focus:border-[#022c16] focus:ring-2 focus:ring-[#022c16]/15 transition-all outline-none cursor-pointer">
+                  <option value="BROUILLON">Brouillon (préparation)</option>
                   <option value="A_VENIR">À venir</option>
                   <option value="EN_COURS">En cours</option>
                   <option value="TERMINE">Terminé</option>
@@ -349,7 +384,59 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
     private http: HttpClient
   ) {}
 
-  ngOnInit() { this.loadEvenements(); }
+  ngOnInit() { this.loadEvenements(); this.loadVisibility(); }
+
+  // ===== Visibilité des statuts sur le site public =====
+  readonly statusList = ['BROUILLON', 'A_VENIR', 'EN_COURS', 'TERMINE', 'ANNULE'];
+  publicVisible = new Set<string>(['A_VENIR', 'EN_COURS', 'TERMINE', 'ANNULE']);
+  draftVisible = new Set<string>(this.publicVisible);
+  savingVisibility = false;
+
+  statutLabel(s: string): string {
+    const map: Record<string, string> = { BROUILLON: 'Brouillon', A_VENIR: 'À venir', EN_COURS: 'En cours', TERMINE: 'Terminé', ANNULE: 'Annulé' };
+    return map[s] || s || '—';
+  }
+  countByStatus(s: string): number { return this.evenements.filter((e: any) => e.statut === s).length; }
+  get visibleOnSiteCount(): number { return this.evenements.filter((e: any) => this.publicVisible.has(e.statut)).length; }
+  get visibilityDirty(): boolean {
+    return this.draftVisible.size !== this.publicVisible.size || [...this.draftVisible].some((s) => !this.publicVisible.has(s));
+  }
+
+  loadVisibility() {
+    this.http.get<any>(`${environment.apiUrl}/evenements/visibility`).subscribe({
+      next: (res) => {
+        const list: string[] = res?.data?.statuses || [];
+        this.publicVisible = new Set(list);
+        this.draftVisible = new Set(list);
+        this.cdr.markForCheck();
+      },
+    });
+  }
+  toggleVisibility(s: string) {
+    if (this.draftVisible.has(s)) this.draftVisible.delete(s); else this.draftVisible.add(s);
+    this.draftVisible = new Set(this.draftVisible);
+    this.cdr.markForCheck();
+  }
+  resetVisibility() { this.draftVisible = new Set(this.publicVisible); this.cdr.markForCheck(); }
+  saveVisibility() {
+    const statuses = this.statusList.filter((s) => this.draftVisible.has(s));
+    if (statuses.length === 0 && !confirm("Aucun statut coché : plus aucun événement ne sera visible sur le site. Continuer ?")) return;
+    this.savingVisibility = true;
+    this.http.put<any>(`${environment.apiUrl}/evenements/visibility`, { statuses }).subscribe({
+      next: (res) => {
+        this.savingVisibility = false;
+        this.publicVisible = new Set(res?.data?.statuses || statuses);
+        this.draftVisible = new Set(this.publicVisible);
+        this.showAlertMethod('success', 'Visibilité enregistrée', 'Le site public affiche maintenant : ' + (statuses.map((s) => this.statutLabel(s)).join(', ') || 'aucun événement') + '.');
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.savingVisibility = false;
+        this.showAlertMethod('error', 'Erreur', err?.error?.message || "Impossible d'enregistrer la visibilité.");
+        this.cdr.markForCheck();
+      },
+    });
+  }
 
   loadEvenements() {
     this.isLoading = true;
@@ -360,7 +447,7 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
   }
 
   getStatutClass(s: string): string {
-    const map: any = { 'A_VENIR': 'bg-blue-100 text-blue-700', 'EN_COURS': 'bg-green-100 text-green-700', 'TERMINE': 'bg-gray-100 text-gray-700', 'ANNULE': 'bg-red-100 text-red-700' };
+    const map: any = { 'BROUILLON': 'bg-amber-100 text-amber-700', 'A_VENIR': 'bg-blue-100 text-blue-700', 'EN_COURS': 'bg-green-100 text-green-700', 'TERMINE': 'bg-gray-100 text-gray-700', 'ANNULE': 'bg-red-100 text-red-700' };
     return map[s] || 'bg-gray-100 text-gray-700';
   }
 
@@ -438,7 +525,7 @@ export class AdminEvenementsComponent implements OnInit, OnDestroy {
       this.formData.categorie = 'Autre';
     }
 
-    const allowedStatuts = ['A_VENIR', 'EN_COURS', 'TERMINE', 'ANNULE'];
+    const allowedStatuts = ['BROUILLON', 'A_VENIR', 'EN_COURS', 'TERMINE', 'ANNULE'];
     if (!allowedStatuts.includes(this.formData.statut)) {
       this.formData.statut = 'A_VENIR';
     }

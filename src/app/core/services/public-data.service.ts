@@ -46,7 +46,7 @@ export class PublicDataService {
 
 
   // --- Agenda ---
-  getEvenements(): Observable<any> { return this.http.get(`${this.apiUrl}/evenements`); }
+  getEvenements(): Observable<any> { return this.http.get(`${this.apiUrl}/evenements?public=1`); }
 
   // --- Upload d'images (recto/verso carte d'identité) ---
   uploadImage(file: File): Observable<any> { const fd = new FormData(); fd.append('file', file); return this.http.post(`${this.apiUrl}/upload-public`, fd); }
