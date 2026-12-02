@@ -117,13 +117,13 @@ import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit'
             <!-- API Key -->
             <div>
               <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Clé API (Secrète)</label>
-              <input type="password" [(ngModel)]="providers['WAVE'].credentialsEncrypted" (input)="markAsDirty('WAVE')" placeholder="••••••••••••••••" class="w-full px-4 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#008d36]/20 focus:border-[#008d36]" />
+              <input type="password" [(ngModel)]="providers['WAVE'].credentialsEncrypted" (input)="markAsDirty('WAVE')" [placeholder]="providers['WAVE'].credentialsConfigured ? '•••••• enregistrée — saisir pour remplacer' : 'Clé API Wave'" class="w-full px-4 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#008d36]/20 focus:border-[#008d36]" />
             </div>
 
             <!-- Webhook Secret -->
             <div>
               <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Secret Webhook</label>
-              <input type="password" [(ngModel)]="providers['WAVE'].webhookSecretEncrypted" (input)="markAsDirty('WAVE')" placeholder="••••••••••••••••" class="w-full px-4 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#008d36]/20 focus:border-[#008d36]" />
+              <input type="password" [(ngModel)]="providers['WAVE'].webhookSecretEncrypted" (input)="markAsDirty('WAVE')" [placeholder]="providers['WAVE'].webhookSecretConfigured ? '•••••• enregistré — saisir pour remplacer' : 'Secret webhook Wave (obligatoire pour activer)'" class="w-full px-4 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#008d36]/20 focus:border-[#008d36]" />
             </div>
           </div>
 
@@ -169,13 +169,13 @@ import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit'
             <!-- API Key -->
             <div>
               <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Clé API (Authorization)</label>
-              <input type="password" [(ngModel)]="providers['ORANGE_MONEY'].credentialsEncrypted" (input)="markAsDirty('ORANGE_MONEY')" placeholder="••••••••••••••••" class="w-full px-4 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#008d36]/20 focus:border-[#008d36]" />
+              <input type="password" [(ngModel)]="providers['ORANGE_MONEY'].credentialsEncrypted" (input)="markAsDirty('ORANGE_MONEY')" [placeholder]="providers['ORANGE_MONEY'].credentialsConfigured ? '•••••• enregistrée — saisir pour remplacer' : 'Clé API Orange Money'" class="w-full px-4 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#008d36]/20 focus:border-[#008d36]" />
             </div>
 
             <!-- Webhook Secret -->
             <div>
               <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Code Marchand / Webhook Secret</label>
-              <input type="password" [(ngModel)]="providers['ORANGE_MONEY'].webhookSecretEncrypted" (input)="markAsDirty('ORANGE_MONEY')" placeholder="••••••••••••••••" class="w-full px-4 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#008d36]/20 focus:border-[#008d36]" />
+              <input type="password" [(ngModel)]="providers['ORANGE_MONEY'].webhookSecretEncrypted" (input)="markAsDirty('ORANGE_MONEY')" [placeholder]="providers['ORANGE_MONEY'].webhookSecretConfigured ? '•••••• enregistré — saisir pour remplacer' : 'Secret webhook Orange Money (obligatoire pour activer)'" class="w-full px-4 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#008d36]/20 focus:border-[#008d36]" />
             </div>
           </div>
 
@@ -237,7 +237,9 @@ export class AdminFinancesComponent implements OnInit {
       },
       error: (err) => {
         this.isLoading = false;
-        this.triggerAlert('Erreur lors du chargement des configurations', 'error');
+        this.triggerAlert(err?.status === 403
+          ? "Votre profil n'a pas le droit « Voir les moyens de paiement » (à accorder dans Équipe & Profils)."
+          : 'Erreur lors du chargement des configurations' + (err?.error?.message ? ' : ' + err.error.message : ''), 'error');
         this.cdr.markForCheck();
       }
     });
@@ -266,11 +268,15 @@ export class AdminFinancesComponent implements OnInit {
         this.isSaving = false;
         this.dirtyState[providerId] = false;
         this.triggerAlert(`Configuration ${providerId} enregistrée avec succès.`, 'success');
+        this.loadConfigs();
         this.cdr.markForCheck();
       },
       error: (err) => {
         this.isSaving = false;
-        this.triggerAlert(`Erreur lors de l'enregistrement de ${providerId}.`, 'error');
+        // Vraie raison (droit manquant, clé ou secret webhook à renseigner avant d'activer…)
+        this.triggerAlert(err?.status === 403
+          ? "Votre profil n'a pas le droit « Configurer les moyens de paiement »."
+          : err?.error?.message || `Erreur lors de l'enregistrement de ${providerId}.`, 'error');
         this.cdr.markForCheck();
       }
     });
