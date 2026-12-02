@@ -1,9 +1,15 @@
 import { Component, OnInit, OnDestroy, HostListener, signal, computed } from '@angular/core';
-import { CommonModule, DatePipe } from '@angular/common';
+import { CommonModule, DatePipe, registerLocaleData } from '@angular/common';
+import localeFr from '@angular/common/locales/fr';
 import { RouterLink } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { PublicDataService } from '../../../../core/services/public-data.service';
 import { environment } from '../../../../../environments/environment';
+
+// Mois en français dans l'agenda (« oct. », « déc. »)
+registerLocaleData(localeFr, 'fr');
+
+type EventStatus = 'EN_COURS' | 'A_VENIR' | 'TERMINE' | 'ANNULE';
 
 @Component({
   selector: 'app-activites',
@@ -15,7 +21,30 @@ import { environment } from '../../../../../environments/environment';
 export class ActivitesComponent implements OnInit {
   public environment = environment;
   activites = signal<any[]>([]);
-  evenements = signal<any[]>([]);
+  /** Tous les événements publiés, triés (en cours, à venir, puis terminés et annulés). */
+  allEvenements = signal<any[]>([]);
+  statusFilter = signal<EventStatus | 'ALL'>('ALL');
+
+  readonly statusOrder: EventStatus[] = ['EN_COURS', 'A_VENIR', 'TERMINE', 'ANNULE'];
+  readonly statusMeta: Record<EventStatus, { label: string; plural: string; badge: string; bar: string; icon: string }> = {
+    EN_COURS: { label: 'En cours', plural: 'En cours', badge: 'bg-blue-50 text-blue-700 border-blue-200', bar: 'bg-blue-500', icon: 'fa-solid fa-circle-play' },
+    A_VENIR: { label: 'À venir', plural: 'À venir', badge: 'bg-[#e6f3eb] text-[#022c16] border-[#022c16]/20', bar: 'bg-[#ffb000]', icon: 'fa-regular fa-calendar' },
+    TERMINE: { label: 'Terminé', plural: 'Terminés', badge: 'bg-gray-100 text-gray-600 border-gray-200', bar: 'bg-gray-300', icon: 'fa-solid fa-circle-check' },
+    ANNULE: { label: 'Annulé', plural: 'Annulés', badge: 'bg-red-50 text-red-600 border-red-200', bar: 'bg-red-400', icon: 'fa-solid fa-ban' },
+  };
+
+  /** Nombre d'événements par statut (pour les pastilles de filtre). */
+  statusCounts = computed(() => {
+    const counts: Record<string, number> = { ALL: this.allEvenements().length };
+    for (const st of this.statusOrder) counts[st] = this.allEvenements().filter((e) => e.statut === st).length;
+    return counts;
+  });
+
+  /** Événements affichés selon le filtre choisi. */
+  evenements = computed(() => {
+    const f = this.statusFilter();
+    return f === 'ALL' ? this.allEvenements() : this.allEvenements().filter((e) => e.statut === f);
+  });
   activeTab = signal<'AGENDA' | 'GALERIE'>('AGENDA');
   isLoading = signal(true);
 
@@ -53,11 +82,38 @@ export class ActivitesComponent implements OnInit {
     this.publicData.getEvenements().subscribe({
       next: (res: any) => {
         if (res.data) {
-          const upcoming = res.data.filter((e: any) => e.statut === 'A_VENIR' || e.statut === 'EN_COURS');
-          this.evenements.set(upcoming);
+          // Tous les événements sont affichés ; c'est le statut choisi par l'admin qui les classe
+          const rank = (e: any) => Math.max(0, this.statusOrder.indexOf(this.normalizeStatus(e.statut)));
+          const time = (e: any) => new Date(e.date).getTime() || 0;
+          const sorted = [...res.data]
+            .map((e: any) => ({ ...e, statut: this.normalizeStatus(e.statut) }))
+            .sort((a: any, b: any) => {
+              if (rank(a) !== rank(b)) return rank(a) - rank(b);
+              // À venir / en cours : le plus proche d'abord ; terminés / annulés : le plus récent d'abord
+              return ['A_VENIR', 'EN_COURS'].includes(a.statut) ? time(a) - time(b) : time(b) - time(a);
+            });
+          this.allEvenements.set(sorted);
         }
       }
     });
+  }
+
+  private normalizeStatus(st: string): EventStatus {
+    return (['EN_COURS', 'A_VENIR', 'TERMINE', 'ANNULE'] as string[]).includes(st) ? (st as EventStatus) : 'A_VENIR';
+  }
+
+  /** Libellé, couleurs et icône d'un statut (statut inconnu → « À venir »). */
+  meta(st: string) {
+    return this.statusMeta[this.normalizeStatus(st)];
+  }
+
+  setStatusFilter(f: EventStatus | 'ALL') {
+    this.statusFilter.set(f);
+  }
+
+  /** On ne propose « Ajouter au calendrier » que pour un événement à venir ou en cours. */
+  canAddToCalendar(e: any): boolean {
+    return e.statut === 'A_VENIR' || e.statut === 'EN_COURS';
   }
 
   setTab(tab: 'AGENDA' | 'GALERIE') {
