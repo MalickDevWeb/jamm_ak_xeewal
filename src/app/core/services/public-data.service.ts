@@ -22,11 +22,12 @@ export class PublicDataService {
   getEditorial(page: string): Observable<any> { return this.http.get(`${this.apiUrl}/editorial?page=${page}`); }
   
   // --- Activités & Pôles ---
-  getActivites(): Observable<any> { return this.http.get(`${this.apiUrl}/activites`); }
-  getPoles(): Observable<any> { return this.http.get(`${this.apiUrl}/poles`); }
+  // « public=1 » : toujours la vue visiteur (statuts choisis par l'admin), même si un admin est connecté
+  getActivites(): Observable<any> { return this.http.get(`${this.apiUrl}/activites?public=1`); }
+  getPoles(): Observable<any> { return this.http.get(`${this.apiUrl}/poles?public=1`); }
   
   // --- Sondages ---
-  getSondages(): Observable<any> { return this.http.get(`${this.apiUrl}/sondages`); }
+  getSondages(): Observable<any> { return this.http.get(`${this.apiUrl}/sondages?public=1`); }
   postSondageVote(sondageId: string, optionId: string): Observable<any> { return this.http.post(`${this.apiUrl}/sondages/${sondageId}/vote`, { optionId }); }
 
   // --- Settings publics (qr_code_url, etc.) ---
