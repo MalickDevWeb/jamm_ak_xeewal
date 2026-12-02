@@ -162,6 +162,10 @@ import { NotificationService } from '../../../../core/services/notification.serv
             <input type="checkbox" [(ngModel)]="form.useSms" class="w-4 h-4 text-[#008d36] border-gray-300 rounded focus:ring-[#008d36]" />
             <span class="text-sm font-bold text-gray-800">SMS</span>
           </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" [(ngModel)]="form.useWhatsapp" class="w-4 h-4 text-[#008d36] border-gray-300 rounded focus:ring-[#008d36]" />
+            <span class="text-sm font-bold text-gray-800">WhatsApp</span>
+          </label>
         </div>
       </div>
 
@@ -238,7 +242,7 @@ export class AdminNotificationsComponent implements OnInit {
   isLoadingGroups = false;
   selectedGroupIds = new Set<string>();
 
-  form = { title: '', body: '', usePush: false, useEmail: false, useSms: false, scheduledAt: null as string | null };
+  form = { title: '', body: '', usePush: false, useEmail: false, useSms: false, useWhatsapp: false, scheduledAt: null as string | null };
   isSending = false;
 
   notificationsHistory: any[] = [];
@@ -310,6 +314,7 @@ export class AdminNotificationsComponent implements OnInit {
     if (this.form.usePush) channels.push('PUSH');
     if (this.form.useEmail) channels.push('EMAIL');
     if (this.form.useSms) channels.push('SMS');
+    if (this.form.useWhatsapp) channels.push('WHATSAPP');
 
     const payload = {
       title: this.form.title,
@@ -326,7 +331,7 @@ export class AdminNotificationsComponent implements OnInit {
           ? 'Notification programmée avec succès.' 
           : 'Notification placée en file d\'attente avec succès (Worker asynchrone).';
         this.showAlertPopup('success', msg);
-        this.form = { title: '', body: '', usePush: false, useEmail: false, useSms: false, scheduledAt: null };
+        this.form = { title: '', body: '', usePush: false, useEmail: false, useSms: false, useWhatsapp: false, scheduledAt: null };
         this.selectedGroupIds.clear();
         this.cdr.markForCheck();
         this.loadNotifications();
