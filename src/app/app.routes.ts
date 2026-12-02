@@ -101,11 +101,7 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/finance/pages/admin-finance-manual-payments.component').then(m => m.AdminFinanceManualPaymentsComponent),
         title: 'Paiements Manuels - JÀMM AK XÉEWAL'
       },
-      { 
-        path: 'settings/providers', 
-        loadComponent: () => import('./features/admin/settings/pages/admin-providers-config.component')
-          .then(m => m.AdminProvidersConfigComponent)
-      },
+      // « API & Providers » déplacé dans la console /maintenance_sat (super admin technique uniquement)
       { 
         path: 'options', 
         loadComponent: () => import('./features/admin/options/pages/admin-options.component')

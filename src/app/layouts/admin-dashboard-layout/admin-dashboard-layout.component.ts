@@ -269,7 +269,6 @@ export class AdminDashboardLayoutComponent implements OnInit, OnDestroy {
     { path: '/admin/settings/roles', label: 'Profils & Modules', icon: 'fa-solid fa-user-lock', permission: 'settings.read', category: 'Système' },
     { path: '/admin/audit', label: 'Audit & Logs', icon: 'fa-solid fa-clipboard-list', permission: 'settings.read', category: 'Système' },
     { path: '/admin/settings', label: 'Paramètres', icon: 'fa-solid fa-gear', permission: 'settings.read', category: 'Système' },
-    { path: '/admin/settings/providers', label: 'API & Providers', icon: 'fa-solid fa-server', permission: 'settings.read', category: 'Système' }
   ];
 
   constructor(

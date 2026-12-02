@@ -1,16 +1,17 @@
-import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
 import { AlertPopupComponent, AlertType } from '../../../../shared/components/alert-popup/alert-popup.component';
-import { RbacService } from '../../../../core/services/rbac.service';
 
 type ProviderRow = { provider: string; isActive: boolean; publicConfig: any; secretsSet: Record<string, boolean>; updatedAt?: string };
 
 /**
  * Fournisseurs d'envoi des notifications (email SMTP, SMS, WhatsApp).
  * Les secrets ne sont jamais renvoyés par l'API : un champ secret laissé vide conserve la valeur enregistrée.
+ * Réservé au super administrateur technique : affiché dans la console /maintenance_sat,
+ * avec son jeton (authToken). Le serveur refuse tout autre compte.
  * Les champs ont autocomplete="off"/"new-password" pour empêcher le navigateur d'y injecter
  * les identifiants de connexion de l'administrateur.
  */
@@ -201,6 +202,13 @@ type ProviderRow = { provider: string; isActive: boolean; publicConfig: any; sec
   `
 })
 export class AdminProvidersConfigComponent implements OnInit {
+  /** Jeton de la console de maintenance (super admin technique). */
+  @Input() authToken: string | null = null;
+
+  private get options() {
+    return this.authToken ? { headers: new HttpHeaders({ Authorization: `Bearer ${this.authToken}` }) } : {};
+  }
+
   isSaving = false;
   isLoading = false;
   testing: '' | 'EMAIL' | 'SMS' | 'WHATSAPP' = '';
@@ -223,7 +231,7 @@ export class AdminProvidersConfigComponent implements OnInit {
   wa: any = { accessToken: '', phoneNumberId: '', businessAccountId: '', templateName: '', templateLanguage: 'fr' };
   testTo: { EMAIL: string; SMS: string; WHATSAPP: string } = { EMAIL: '', SMS: '', WHATSAPP: '' };
 
-  constructor(private http: HttpClient, private cdr: ChangeDetectorRef, public rbac: RbacService) {}
+  constructor(private http: HttpClient, private cdr: ChangeDetectorRef) {}
 
   ngOnInit() {
     this.loadProviders();
@@ -263,7 +271,7 @@ export class AdminProvidersConfigComponent implements OnInit {
   loadProviders() {
     this.isLoading = true;
     this.cdr.markForCheck();
-    this.http.get<any>(`${environment.apiUrl}/settings/providers`).subscribe({
+    this.http.get<any>(`${environment.apiUrl}/settings/providers`, this.options).subscribe({
       next: (res) => {
         this.rows = res?.data || [];
         const smtp = this.row('SMTP')?.publicConfig || {};
@@ -300,7 +308,7 @@ export class AdminProvidersConfigComponent implements OnInit {
   private save(provider: string, config: any) {
     this.isSaving = true;
     this.cdr.markForCheck();
-    this.http.post<any>(`${environment.apiUrl}/settings/providers`, { provider, isActive: true, config }).subscribe({
+    this.http.post<any>(`${environment.apiUrl}/settings/providers`, { provider, isActive: true, config }, this.options).subscribe({
       next: () => {
         this.isSaving = false;
         this.popup('success', 'Enregistré', 'Configuration enregistrée et chiffrée. Elle est utilisée immédiatement.');
@@ -322,7 +330,7 @@ export class AdminProvidersConfigComponent implements OnInit {
     }
     this.testing = provider;
     this.cdr.markForCheck();
-    this.http.post<any>(`${environment.apiUrl}/settings/providers/test`, { provider, to }).subscribe({
+    this.http.post<any>(`${environment.apiUrl}/settings/providers/test`, { provider, to }, this.options).subscribe({
       next: (res) => {
         this.testing = '';
         this.popup('success', 'Test réussi', res?.message || 'Message de test envoyé.');
