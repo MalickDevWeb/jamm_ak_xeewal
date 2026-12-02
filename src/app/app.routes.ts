@@ -7,6 +7,7 @@ import { AdminAuthLayoutComponent } from './layouts/admin-auth-layout/admin-auth
 import { AdminDashboardLayoutComponent } from './layouts/admin-dashboard-layout/admin-dashboard-layout.component';
 import { TerrainLayoutComponent } from './layouts/terrain-layout/terrain-layout.component';
 import { terrainGuard } from './core/guards/terrain.guard';
+import { adminPageGuard } from './core/guards/admin-page.guard';
 
 export const routes: Routes = [
   // --- Admin Login ---
@@ -24,6 +25,7 @@ export const routes: Routes = [
     path: 'admin',
     component: AdminDashboardLayoutComponent,
     canActivate: [authGuard],
+    canActivateChild: [adminPageGuard],
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       { 
@@ -152,11 +154,7 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/audit/pages/admin-audit.component')
           .then(m => m.AdminAuditComponent)
       },
-      { 
-        path: 'finances', 
-        loadComponent: () => import('./features/admin/finances/pages/admin-finances.component')
-          .then(m => m.AdminFinancesComponent)
-      },
+      { path: 'finances', redirectTo: 'finance/providers', pathMatch: 'full' },
       {
         path: 'groups',
         loadComponent: () => import('./features/admin/groups/pages/admin-groups.component')

@@ -5,6 +5,8 @@ import localeFr from '@angular/common/locales/fr';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AdminDataService } from '../../../../../core/services/admin-data.service';
+import { RbacService } from '../../../../../core/services/rbac.service';
+import { ADMIN_NAV_ITEMS, NavItem } from '../../../../../layouts/admin-dashboard-layout/admin-nav';
 
 interface StatCard {
   key: 'adherents' | 'idees' | 'activites' | 'messages' | 'sondages';
@@ -14,6 +16,15 @@ interface StatCard {
   total: number;
   thisMonth: number;
 }
+
+/** Droit nécessaire pour voir (et charger) chaque source du tableau de bord. */
+const SOURCE_PERMISSIONS: Record<StatCard['key'], string> = {
+  adherents: 'members.read',
+  idees: 'idees.read',
+  activites: 'activities.read',
+  messages: 'messages.read',
+  sondages: 'sondages.read',
+};
 
 interface ChartPoint { x: number; y: number; value: number; label: string; }
 
@@ -63,7 +74,23 @@ export class AdminDashboardComponent implements OnInit {
 
   // Les composants parents (application, mise en page admin) sont en OnPush : sans markForCheck(),
   // une réponse arrivée « tard » (ex. après « Réessayer ») ne serait jamais affichée.
-  constructor(private adminData: AdminDataService, private cdr: ChangeDetectorRef) {}
+  constructor(private adminData: AdminDataService, private rbac: RbacService, private cdr: ChangeDetectorRef) {}
+
+  /** Ce que l'utilisateur a le droit de voir : rien d'autre n'est chargé ni affiché. */
+  can: Record<StatCard['key'], boolean> = { adherents: false, idees: false, activites: false, messages: false, sondages: false };
+  get visibleStats(): StatCard[] { return this.stats.filter((s) => this.can[s.key]); }
+  /** Classes écrites en entier pour Tailwind : une colonne par carte visible sur grand écran. */
+  get statsGridClass(): string {
+    return ['', 'lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3', 'lg:grid-cols-4', 'lg:grid-cols-5'][this.visibleStats.length] || 'lg:grid-cols-5';
+  }
+  get hasOverview(): boolean { return this.visibleStats.length > 0; }
+  /** Raccourcis vers les pages autorisées (affichés quand aucune statistique n'est accessible). */
+  shortcuts: NavItem[] = [];
+
+  private computeAccess() {
+    (Object.keys(SOURCE_PERMISSIONS) as StatCard['key'][]).forEach((k) => (this.can[k] = this.rbac.hasPermission(SOURCE_PERMISSIONS[k])));
+    this.shortcuts = ADMIN_NAV_ITEMS.filter((i) => i.path !== '/admin/dashboard' && (!i.permission || this.rbac.hasPermission(i.permission)));
+  }
 
   get totalAdherents(): number { return this.stats[0].total; }
   get objectivePercent(): number {
@@ -86,30 +113,32 @@ export class AdminDashboardComponent implements OnInit {
 
   ngOnInit() {
     this.onResize();
+    this.computeAccess();
     this.loadAll();
   }
 
   /** (Re)charge toutes les données réelles ; chaque source gère sa propre erreur. */
   loadAll(force = false) {
-    if (force) ['adherents', 'idees', 'activites', 'messages', 'sondages'].forEach((k) => this.adminData.invalidate(k));
+    const allowed = (k: StatCard['key']) => this.can[k];
+    if (force) (Object.keys(SOURCE_PERMISSIONS) as StatCard['key'][]).filter(allowed).forEach((k) => this.adminData.invalidate(k));
     this.errors = {};
     this.loaded = {};
-    this.load('adherents', this.adminData.getAdherents(force), (list) => {
+    if (allowed('adherents')) this.load('adherents', this.adminData.getAdherents(force), (list) => {
       this.adherents = list;
       this.setStat('adherents', list, 'createdAt');
       this.recentAdherents = [...list].sort((a, b) => this.time(b.createdAt) - this.time(a.createdAt)).slice(0, 3);
       this.buildChart();
       this.buildQuartiers();
     });
-    this.load('idees', this.adminData.getIdees(), (list) => this.setStat('idees', list, 'createdAt'));
-    this.load('activites', this.adminData.getActivites(), (list) => {
+    if (allowed('idees')) this.load('idees', this.adminData.getIdees(), (list) => this.setStat('idees', list, 'createdAt'));
+    if (allowed('activites')) this.load('activites', this.adminData.getActivites(), (list) => {
       this.setStat('activites', list, 'createdAt');
       this.recentActivities = [...list]
         .sort((a, b) => this.time(b.date || b.createdAt) - this.time(a.date || a.createdAt))
         .slice(0, 3);
     });
-    this.load('messages', this.adminData.getMessages(), (list) => this.setStat('messages', list, 'createdAt'));
-    this.load('sondages', this.adminData.getSondages(), (list) => this.setStat('sondages', list, 'createdAt'));
+    if (allowed('messages')) this.load('messages', this.adminData.getMessages(), (list) => this.setStat('messages', list, 'createdAt'));
+    if (allowed('sondages')) this.load('sondages', this.adminData.getSondages(), (list) => this.setStat('sondages', list, 'createdAt'));
   }
 
   private load(key: string, source: any, onData: (list: any[]) => void) {

@@ -5,6 +5,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { RbacService } from '../../core/services/rbac.service';
 import { AdminDataService } from '../../core/services/admin-data.service';
 import { Subject, forkJoin, takeUntil, finalize } from 'rxjs';
+import { ADMIN_NAV_ITEMS, NavItem } from './admin-nav';
 import { BackgroundSavesPanelComponent } from '../../shared/components/background-saves-panel/background-saves-panel.component';
 
 interface AdminNotification {
@@ -17,14 +18,6 @@ interface AdminNotification {
   createdAt: string;
 }
 
-interface NavItem {
-  path: string;
-  label: string;
-  icon: string;
-  badge?: number;
-  permission?: string;
-  category?: string;
-}
 
 @Component({
   selector: 'app-admin-dashboard-layout',
@@ -270,46 +263,7 @@ export class AdminDashboardLayoutComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
   private readonly readStorageKey = 'jamm-admin-read-notifications';
 
-  navItems: NavItem[] = [
-    { path: '/admin/dashboard', label: 'Tableau de bord', icon: 'fa-solid fa-chart-pie', permission: 'dashboard.read' },
-    
-    // Citoyens & Interactions
-    { path: '/admin/adherents', label: 'Adhérents', icon: 'fa-solid fa-users', permission: 'members.read', category: 'Citoyens & Interactions' },
-    { path: '/admin/besoins', label: 'Besoins', icon: 'fa-solid fa-hand-holding-heart', permission: 'besoins.read', category: 'Citoyens & Interactions' },
-    { path: '/admin/idees', label: 'Idées', icon: 'fa-solid fa-lightbulb', permission: 'idees.read', category: 'Citoyens & Interactions' },
-    { path: '/admin/messages', label: 'Messages', icon: 'fa-solid fa-envelope', permission: 'messages.read', category: 'Citoyens & Interactions' },
-    { path: '/admin/sondages', label: 'Sondages', icon: 'fa-solid fa-square-poll-vertical', permission: 'sondages.read', category: 'Citoyens & Interactions' },
-
-    // Terrain & Actions
-    { path: '/admin/poles', label: 'Pôles d\'action', icon: 'fa-solid fa-layer-group', permission: 'poles.read', category: 'Terrain & Actions' },
-    { path: '/admin/activites', label: 'Activités', icon: 'fa-solid fa-calendar-days', permission: 'activities.read', category: 'Terrain & Actions' },
-    { path: '/admin/evenements', label: 'Agenda (Événements)', icon: 'fa-solid fa-calendar-check', permission: 'events.read', category: 'Terrain & Actions' },
-    { path: '/admin/commissions', label: 'Commissions', icon: 'fa-solid fa-sitemap', permission: 'groups.read', category: 'Terrain & Actions' },
-    { path: '/admin/comptes-rendus', label: 'Comptes-rendus', icon: 'fa-solid fa-file-lines', permission: 'comptes_rendus.read', category: 'Terrain & Actions' },
-    { path: '/admin/agents-terrain', label: 'Agents Terrain', icon: 'fa-solid fa-street-view', permission: 'agents_terrain.read', category: 'Terrain & Actions' },
-
-    // Communication
-    { path: '/admin/editorial', label: 'Contenu', icon: 'fa-solid fa-pen-nib', permission: 'content.read', category: 'Communication' },
-    { path: '/admin/notifications', label: 'Notifications Push', icon: 'fa-solid fa-bell', permission: 'notifications.read', category: 'Communication' },
-
-    // Finances
-    { path: '/admin/finance/dashboard', label: 'Tableau Financier', icon: 'fa-solid fa-chart-line', permission: 'finance.dashboard.read', category: 'Finances' },
-    { path: '/admin/finance/contributions', label: 'Cotisations', icon: 'fa-solid fa-hand-holding-dollar', permission: 'finance.contributions.read', category: 'Finances' },
-    { path: '/admin/finance/expenses', label: 'Dépenses', icon: 'fa-solid fa-file-invoice-dollar', permission: 'finance.expenses.read', category: 'Finances' },
-    { path: '/admin/finance/manual-payments', label: 'Paiements manuels', icon: 'fa-solid fa-money-bill-transfer', permission: 'finance.dashboard.read', category: 'Finances' },
-    { path: '/admin/finance/movements', label: 'Journal des mouvements', icon: 'fa-solid fa-clock-rotate-left', permission: 'finance.dashboard.read', category: 'Finances' },
-    { path: '/admin/finances', label: 'Comptes & API', icon: 'fa-solid fa-sack-dollar', permission: 'finance.dashboard.read', category: 'Finances' },
-
-    // Administration
-    { path: '/admin/membres', label: 'Équipe & Profils', icon: 'fa-solid fa-user-shield', permission: 'settings.read', category: 'Administration' },
-    { path: '/admin/groups', label: 'Groupes', icon: 'fa-solid fa-users-rectangle', permission: 'settings.read', category: 'Administration' },
-    { path: '/admin/options', label: 'Quartiers & Catégories', icon: 'fa-solid fa-list-ul', permission: 'settings.read', category: 'Administration' },
-
-    // Système
-    { path: '/admin/settings/roles', label: 'Profils & Modules', icon: 'fa-solid fa-user-lock', permission: 'settings.read', category: 'Système' },
-    { path: '/admin/audit', label: 'Audit & Logs', icon: 'fa-solid fa-clipboard-list', permission: 'settings.read', category: 'Système' },
-    { path: '/admin/settings', label: 'Paramètres', icon: 'fa-solid fa-gear', permission: 'settings.read', category: 'Système' },
-  ];
+  navItems: NavItem[] = ADMIN_NAV_ITEMS;
 
   constructor(
     private authService: AuthService,
@@ -379,16 +333,22 @@ export class AdminDashboardLayoutComponent implements OnInit, OnDestroy {
     try {
       const { firstValueFrom } = await import('rxjs');
       
-      // Fetch sequentially to prevent backend connection pool exhaustion (ECONNRESET)
-      const adherents = await firstValueFrom(this.adminData.getAdherents().pipe(takeUntil(this.destroy$)));
-      const besoins = await firstValueFrom(this.adminData.getBesoins().pipe(takeUntil(this.destroy$)));
-      const idees = await firstValueFrom(this.adminData.getIdees().pipe(takeUntil(this.destroy$)));
-      const messages = await firstValueFrom(this.adminData.getMessages().pipe(takeUntil(this.destroy$)));
-      const commissions = await firstValueFrom(this.adminData.getCommissions().pipe(takeUntil(this.destroy$)));
-      const sondages = await firstValueFrom(this.adminData.getSondages().pipe(takeUntil(this.destroy$)));
-      const activites = await firstValueFrom(this.adminData.getActivites().pipe(takeUntil(this.destroy$)));
-      const evenements = await firstValueFrom(this.adminData.getEvenements().pipe(takeUntil(this.destroy$)));
-      const comptesRendus = await firstValueFrom(this.adminData.getComptesRendus().pipe(takeUntil(this.destroy$)));
+      // Une source n'est chargée que si l'utilisateur a le droit de la voir (comme le menu) ;
+      // un refus ou une erreur sur une source n'empêche pas les autres de s'afficher.
+      // Chargement l'un après l'autre pour ne pas saturer le serveur (ECONNRESET).
+      const fetchIf = async (permission: string, source: () => any) => {
+        if (!this.rbacService.hasPermission(permission)) return null;
+        try { return await firstValueFrom(source().pipe(takeUntil(this.destroy$))); } catch { return null; }
+      };
+      const adherents: any = await fetchIf('members.read', () => this.adminData.getAdherents());
+      const besoins: any = await fetchIf('besoins.read', () => this.adminData.getBesoins());
+      const idees: any = await fetchIf('idees.read', () => this.adminData.getIdees());
+      const messages: any = await fetchIf('messages.read', () => this.adminData.getMessages());
+      const commissions: any = await fetchIf('groups.read', () => this.adminData.getCommissions());
+      const sondages: any = await fetchIf('sondages.read', () => this.adminData.getSondages());
+      const activites: any = await fetchIf('activities.read', () => this.adminData.getActivites());
+      const evenements: any = await fetchIf('events.read', () => this.adminData.getEvenements());
+      const comptesRendus: any = await fetchIf('comptes_rendus.read', () => this.adminData.getComptesRendus());
 
       const items: AdminNotification[] = [];
       this.addNotifications(items, adherents?.data, 'Nouvel adhérent', (item: any) => `${item.prenom} ${item.nom}`, 'fa-solid fa-user-plus', 'green', '/admin/adherents');
