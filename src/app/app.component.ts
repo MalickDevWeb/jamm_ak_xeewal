@@ -4,6 +4,7 @@ import {
 } from '@angular/core';
 import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
 import { Subject, filter, takeUntil } from 'rxjs';
+import { AppUpdateService } from './core/services/app-update.service';
 import { PwaInstallBannerComponent } from './shared/components/pwa-install-banner/pwa-install-banner.component';
 import { PushNotificationPromptComponent } from './shared/components/push-notification-prompt/push-notification-prompt.component';
 @Component({
@@ -19,9 +20,12 @@ export class AppComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
   private revealObserver: IntersectionObserver | null = null;
 
-  constructor(private router: Router) {
+  constructor(private router: Router, private appUpdate: AppUpdateService) {
     // Remplacement global des alert() natifs par de beaux toasts
     this.overrideNativeAlert();
+    // Après un déploiement : recharge la page demandée si son code n'est plus disponible,
+    // et applique la nouvelle version au prochain changement de page
+    this.appUpdate.init();
   }
 
   private overrideNativeAlert() {
