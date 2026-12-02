@@ -5,6 +5,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { RbacService } from '../../core/services/rbac.service';
 import { AdminDataService } from '../../core/services/admin-data.service';
 import { Subject, forkJoin, takeUntil, finalize } from 'rxjs';
+import { BackgroundSavesPanelComponent } from '../../shared/components/background-saves-panel/background-saves-panel.component';
 
 interface AdminNotification {
   id: string;
@@ -28,7 +29,7 @@ interface NavItem {
 @Component({
   selector: 'app-admin-dashboard-layout',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, BackgroundSavesPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-[#f8fafc] flex font-sans">
@@ -80,22 +81,54 @@ interface NavItem {
       </aside>
 
       <!-- Mobile Header -->
-      <div class="lg:hidden fixed top-0 left-0 right-0 h-16 bg-white border-b border-gray-100 z-40 flex items-center justify-between px-4 shadow-sm">
-        <div class="flex items-center gap-3">
-          <button (click)="mobileMenuOpen = !mobileMenuOpen" class="p-2 rounded-lg hover:bg-gray-50 transition-colors text-gray-600">
-            <i class="fa-solid fa-bars"></i>
+      <div class="lg:hidden fixed top-0 left-0 right-0 h-16 bg-white border-b border-gray-100 z-40 flex items-center justify-between px-3 shadow-sm">
+        <div class="flex items-center gap-2 min-w-0">
+          <button (click)="mobileMenuOpen = !mobileMenuOpen" aria-label="Ouvrir le menu" class="p-2 rounded-lg hover:bg-gray-50 transition-colors text-gray-700">
+            <i class="fa-solid fa-bars text-lg"></i>
           </button>
-          <div class="flex items-center gap-2">
-            <div class="w-8 h-8 rounded-lg bg-[#022c16] flex items-center justify-center">
-              <i class="fa-solid fa-shield text-white text-xs"></i>
-            </div>
-            <span class="font-bold text-gray-800 text-sm">Admin</span>
+          <div class="w-10 h-10 rounded-xl bg-[#022c16] p-1 flex items-center justify-center shrink-0">
+            <img src="assets/icons/icon-72x72.png" alt="Logo Jàmm ak Xéewal" class="w-full h-full object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='block'" />
+            <i class="fa-solid fa-shield text-white text-sm hidden"></i>
+          </div>
+          <div class="min-w-0 leading-tight">
+            <p class="font-black text-[#022c16] text-[13px] tracking-wide truncate">JÀMM AK XÉEWAL</p>
+            <p class="text-[9px] text-[#008d36] uppercase tracking-[0.2em] font-semibold">Administration</p>
           </div>
         </div>
-        <button (click)="toggleNotifications($event)" class="relative p-2 rounded-lg hover:bg-gray-50 transition-colors text-gray-600">
-          <i class="fa-regular fa-bell text-lg"></i>
-          <span *ngIf="unreadCount > 0" class="absolute top-1.5 right-1.5 w-4 h-4 text-[9px] font-bold bg-red-500 text-white rounded-full flex items-center justify-center">{{ unreadCount > 9 ? '9+' : unreadCount }}</span>
-        </button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button (click)="toggleNotifications($event)" aria-label="Notifications" class="relative p-2 rounded-lg hover:bg-gray-50 transition-colors text-gray-600">
+            <i class="fa-regular fa-bell text-lg"></i>
+            <span *ngIf="unreadCount > 0" class="absolute top-1 right-0.5 min-w-4 h-4 px-0.5 text-[9px] font-bold bg-red-500 text-white rounded-full flex items-center justify-center">{{ unreadCount > 9 ? '9+' : unreadCount }}</span>
+          </button>
+          <div class="w-9 h-9 rounded-full bg-[#022c16] text-white flex items-center justify-center font-bold text-sm" [title]="userName">{{ userInitial }}</div>
+        </div>
+      </div>
+
+      <!-- Notifications (téléphone) -->
+      <div *ngIf="notificationsOpen" class="lg:hidden fixed top-16 left-2 right-2 z-50 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden" (click)="$event.stopPropagation()">
+        <div class="px-4 py-3 border-b border-gray-50 flex items-center justify-between bg-gray-50/50">
+          <span class="font-bold text-sm text-gray-800">Notifications</span>
+          <div class="flex items-center gap-3">
+            <button *ngIf="notifications.length > 0" (click)="markAllNotificationsRead()" class="text-xs text-[#022c16] font-semibold">Tout marquer lu</button>
+            <button (click)="toggleNotifications($event)" aria-label="Fermer" class="w-7 h-7 rounded-full hover:bg-gray-100 text-gray-500"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+        </div>
+        <div class="max-h-[60vh] overflow-y-auto">
+          <div *ngIf="notifications.length === 0" class="px-4 py-8 text-center text-sm text-gray-500">
+            <i class="fa-regular fa-bell-slash text-xl text-gray-400 mb-2 block"></i>Aucune notification
+          </div>
+          <button *ngFor="let n of notifications.slice(0, 10); trackBy: trackByNotificationId" (click)="openNotification(n)"
+                  class="w-full px-4 py-3 flex items-start gap-3 hover:bg-gray-50 text-left border-b border-gray-50 last:border-0">
+            <div class="w-9 h-9 rounded-full flex items-center justify-center shrink-0" [class]="'bg-' + n.color + '-100 text-' + n.color + '-600'">
+              <i [class]="n.icon + ' text-sm'"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-semibold text-gray-800 truncate">{{ n.title }}</p>
+              <p class="text-[13px] text-gray-500 truncate mt-0.5">{{ n.detail }}</p>
+              <p class="text-[11px] text-gray-400 mt-1">{{ notificationTime(n.createdAt) }}</p>
+            </div>
+          </button>
+        </div>
       </div>
 
       <!-- Mobile Menu Overlay -->
@@ -212,7 +245,14 @@ interface NavItem {
 
         <!-- Page Content -->
         <div class="flex-1 min-w-0 p-4 lg:p-8">
+          <!-- Message d'accueil (téléphone ; sur ordinateur il est dans la barre du haut) -->
+          <div class="lg:hidden mb-4">
+            <h2 class="text-[22px] font-black text-gray-900 leading-tight">Bienvenue, {{ userName }} <span class="text-xl">👋</span></h2>
+            <p class="text-[13px] text-gray-500 mt-0.5">Voici un aperçu général de la plateforme.</p>
+          </div>
           <router-outlet></router-outlet>
+          <!-- Enregistrements en arrière-plan (tous les formulaires admin) -->
+          <app-background-saves-panel></app-background-saves-panel>
         </div>
       </main>
     </div>

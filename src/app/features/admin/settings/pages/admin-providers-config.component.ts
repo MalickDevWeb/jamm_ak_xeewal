@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, Input } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
@@ -24,7 +24,16 @@ type ProviderRow = { provider: string; isActive: boolean; publicConfig: any; sec
 <div class="animate-fade-in-up max-w-[1200px] mx-auto pb-12">
   <app-alert-popup [visible]="showAlert" [type]="alertType" [title]="alertTitle" [message]="alertMessage" (close)="showAlert = false"></app-alert-popup>
 
-  <div class="flex items-center gap-3 sm:gap-4 mb-6 sm:mb-8">
+  <!-- Mode onglets (console super admin) : un fournisseur à la fois -->
+  <div *ngIf="tabbed" class="flex gap-1.5 border-b border-gray-100 pb-2.5 mb-5 overflow-x-auto" role="tablist">
+    <button *ngFor="let t of tabs" type="button" role="tab" (click)="activeTab = t.id" [attr.aria-selected]="activeTab === t.id"
+            class="px-3.5 py-2 rounded-lg text-[12px] font-extrabold whitespace-nowrap transition-colors flex items-center gap-2"
+            [ngClass]="activeTab === t.id ? 'bg-[#e8f5ee] text-[#075b3b]' : 'text-gray-500 hover:text-gray-800'">
+      <i [class]="t.icon"></i> {{ t.label }}
+    </button>
+  </div>
+
+  <div *ngIf="!tabbed" class="flex items-center gap-3 sm:gap-4 mb-6 sm:mb-8">
     <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
       <i class="fa-solid fa-server text-[#008d36] text-xl sm:text-2xl"></i>
     </div>
@@ -38,10 +47,10 @@ type ProviderRow = { provider: string; isActive: boolean; publicConfig: any; sec
 
   <div *ngIf="isLoading" class="text-center text-sm text-gray-400 py-10"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>Chargement…</div>
 
-  <div *ngIf="!isLoading" class="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6">
+  <div *ngIf="!isLoading" class="grid grid-cols-1 gap-5 sm:gap-6" [class.lg:grid-cols-3]="!tabbed">
 
     <!-- ===== SMTP ===== -->
-    <form class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-6 relative overflow-hidden" autocomplete="off" (ngSubmit)="saveSmtp()">
+    <form class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-6 relative overflow-hidden" autocomplete="off" (ngSubmit)="saveSmtp()" [hidden]="tabbed && activeTab !== 'SMTP'">
       <div class="absolute top-0 right-0 w-32 h-32 bg-blue-50 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
       <div class="flex items-start justify-between gap-3 mb-5 relative z-10">
         <h3 class="text-lg font-black text-gray-800 flex items-center gap-2"><i class="fa-solid fa-envelope text-blue-500"></i> Serveur SMTP (Email)</h3>
@@ -89,7 +98,7 @@ type ProviderRow = { provider: string; isActive: boolean; publicConfig: any; sec
     </form>
 
     <!-- ===== SMS ===== -->
-    <form class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-6 relative overflow-hidden" autocomplete="off" (ngSubmit)="saveSms()">
+    <form class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-6 relative overflow-hidden" autocomplete="off" (ngSubmit)="saveSms()" [hidden]="tabbed && activeTab !== 'SMS'">
       <div class="absolute top-0 right-0 w-32 h-32 bg-orange-50 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
       <div class="flex items-start justify-between gap-3 mb-5 relative z-10">
         <h3 class="text-lg font-black text-gray-800 flex items-center gap-2"><i class="fa-solid fa-comment-sms text-orange-500"></i> Fournisseur SMS</h3>
@@ -154,7 +163,7 @@ type ProviderRow = { provider: string; isActive: boolean; publicConfig: any; sec
     </form>
 
     <!-- ===== WhatsApp ===== -->
-    <form class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-6 relative overflow-hidden" autocomplete="off" (ngSubmit)="saveWhatsapp()">
+    <form class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-6 relative overflow-hidden" autocomplete="off" (ngSubmit)="saveWhatsapp()" [hidden]="tabbed && activeTab !== 'WHATSAPP'">
       <div class="absolute top-0 right-0 w-32 h-32 bg-green-50 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
       <div class="flex items-start justify-between gap-3 mb-5 relative z-10">
         <h3 class="text-lg font-black text-gray-800 flex items-center gap-2"><i class="fa-brands fa-whatsapp text-green-500"></i> API WhatsApp</h3>
@@ -204,6 +213,17 @@ type ProviderRow = { provider: string; isActive: boolean; publicConfig: any; sec
 export class AdminProvidersConfigComponent implements OnInit {
   /** Jeton de la console de maintenance (super admin technique). */
   @Input() authToken: string | null = null;
+  /** Affichage en onglets (un fournisseur à la fois), sans l'en-tête de page. */
+  @Input() tabbed = false;
+  /** Émis après un enregistrement réussi (pour rafraîchir les compteurs de la console). */
+  @Output() saved = new EventEmitter<void>();
+
+  activeTab: 'SMTP' | 'SMS' | 'WHATSAPP' = 'SMTP';
+  readonly tabs = [
+    { id: 'SMTP' as const, label: 'Email / SMTP', icon: 'fa-solid fa-envelope' },
+    { id: 'SMS' as const, label: 'SMS', icon: 'fa-solid fa-comment-sms' },
+    { id: 'WHATSAPP' as const, label: 'WhatsApp', icon: 'fa-brands fa-whatsapp' },
+  ];
 
   private get options() {
     return this.authToken ? { headers: new HttpHeaders({ Authorization: `Bearer ${this.authToken}` }) } : {};
@@ -313,6 +333,7 @@ export class AdminProvidersConfigComponent implements OnInit {
         this.isSaving = false;
         this.popup('success', 'Enregistré', 'Configuration enregistrée et chiffrée. Elle est utilisée immédiatement.');
         this.loadProviders();
+        this.saved.emit();
       },
       error: (err) => {
         this.isSaving = false;

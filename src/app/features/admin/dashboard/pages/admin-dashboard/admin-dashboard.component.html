@@ -1,344 +1,194 @@
 <div class="animate-fade-in-up max-w-[1600px] mx-auto">
-  <!-- Top Section: Stats Cards and Date -->
-  <div class="flex items-start justify-between gap-6 mb-8">
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 flex-1">
-      <!-- Adhérents -->
-      <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
-        <div class="flex gap-4">
-          <div class="w-12 h-12 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
-            <i class="fa-solid fa-users text-[#008d36] text-xl"></i>
-          </div>
-          <div>
-            <p class="text-[13px] text-gray-500 font-medium">Adhérents</p>
-            <h3 class="text-2xl font-black text-gray-900 leading-tight mt-0.5">{{ totalAdherents || 1248 }}</h3>
-            <p class="text-xs font-bold text-[#008d36] mt-1.5 flex items-center gap-1">
-              + {{ percentAdherents || 18 }} <span class="font-medium text-gray-400">ce mois</span> <i class="fa-solid fa-arrow-trend-up"></i>
-            </p>
-          </div>
-        </div>
-      </div>
-      
-      <!-- Idées proposées -->
-      <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
-        <div class="flex gap-4">
-          <div class="w-12 h-12 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
-            <i class="fa-regular fa-lightbulb text-[#008d36] text-xl"></i>
-          </div>
-          <div>
-            <p class="text-[13px] text-gray-500 font-medium">Idées proposées</p>
-            <h3 class="text-2xl font-black text-gray-900 leading-tight mt-0.5">{{ totalIdees || 87 }}</h3>
-            <p class="text-xs font-bold text-[#008d36] mt-1.5 flex items-center gap-1">
-              + {{ percentIdees || 12 }} <span class="font-medium text-gray-400">ce mois</span> <i class="fa-solid fa-arrow-trend-up"></i>
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Activités -->
-      <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
-        <div class="flex gap-4">
-          <div class="w-12 h-12 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
-            <i class="fa-regular fa-calendar text-[#008d36] text-xl"></i>
-          </div>
-          <div>
-            <p class="text-[13px] text-gray-500 font-medium">Activités</p>
-            <h3 class="text-2xl font-black text-gray-900 leading-tight mt-0.5">{{ totalActivites || 24 }}</h3>
-            <p class="text-xs font-bold text-[#008d36] mt-1.5 flex items-center gap-1">
-              + {{ percentActivites || 5 }} <span class="font-medium text-gray-400">ce mois</span> <i class="fa-solid fa-arrow-trend-up"></i>
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Messages -->
-      <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
-        <div class="flex gap-4">
-          <div class="w-12 h-12 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
-            <i class="fa-regular fa-comment text-[#008d36] text-xl"></i>
-          </div>
-          <div>
-            <p class="text-[13px] text-gray-500 font-medium">Messages</p>
-            <h3 class="text-2xl font-black text-gray-900 leading-tight mt-0.5">{{ totalMessages || 156 }}</h3>
-            <p class="text-xs font-bold text-[#008d36] mt-1.5 flex items-center gap-1">
-              + {{ percentMessages || 23 }} <span class="font-medium text-gray-400">ce mois</span> <i class="fa-solid fa-arrow-trend-up"></i>
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Right Side (Sondages and Date) -->
-    <div class="w-48 shrink-0 flex flex-col gap-4">
-      <button class="bg-white border border-gray-200 text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl flex items-center justify-between w-full shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
-        <span class="flex items-center gap-2"><i class="fa-regular fa-calendar"></i> 30 août 2026</span>
-        <i class="fa-solid fa-chevron-down text-xs text-gray-400"></i>
-      </button>
-      
-      <!-- Sondages -->
-      <div class="bg-white p-4 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
-        <div class="flex gap-3">
-          <div class="w-10 h-10 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
-            <i class="fa-solid fa-chart-pie text-[#008d36]"></i>
-          </div>
-          <div>
-            <p class="text-[12px] text-gray-500 font-medium">Sondages</p>
-            <h3 class="text-xl font-black text-gray-900 leading-tight">{{ totalSondages || 9 }}</h3>
-            <p class="text-[11px] font-bold text-[#008d36] mt-1 flex items-center gap-1">
-              + {{ percentSondages || 2 }} <span class="font-medium text-gray-400">ce mois</span> <i class="fa-solid fa-arrow-trend-up"></i>
-            </p>
-          </div>
-        </div>
-      </div>
+  <!-- Date du jour -->
+  <div class="flex md:justify-end mb-4 md:mb-6">
+    <div class="w-full md:w-auto bg-white border border-gray-200 text-gray-700 text-[15px] md:text-sm font-semibold px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
+      <i class="fa-regular fa-calendar"></i>
+      <span class="first-letter:uppercase">{{ today | date:'EEEE d MMMM y':'':'fr' }}</span>
     </div>
   </div>
 
-  <!-- Middle Section: Chart and Activities -->
-  <div class="flex flex-col lg:flex-row gap-6 mb-6">
-    <!-- Chart -->
-    <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex-1 min-w-0">
-      <div class="flex items-center justify-between mb-6">
-        <h3 class="font-bold text-gray-900">Évolution des adhérents</h3>
-        <button class="border border-gray-200 text-gray-600 text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-2">
-          6 derniers mois <i class="fa-solid fa-chevron-down text-[10px]"></i>
-        </button>
+  <!-- Statistiques (valeurs réelles) -->
+  <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-5 mb-6">
+    <!-- Nombre impair de cartes : la dernière prend toute la largeur sur téléphone (pas de trou) -->
+    <a *ngFor="let s of stats; let last = last" [routerLink]="s.link"
+       [class.col-span-2]="last && stats.length % 2 === 1"
+       class="lg:col-span-1 bg-white p-3.5 md:p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex items-center gap-3 md:gap-4 min-w-0 hover:border-[#d1e8d9] active:scale-[0.99] transition">
+      <div class="w-11 h-11 md:w-12 md:h-12 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
+        <i [class]="s.icon + ' text-[#008d36] text-lg md:text-xl'"></i>
       </div>
-      <div class="h-64 w-full relative">
-        <!-- SVG Mockup of Line Chart -->
-        <svg viewBox="0 0 600 200" class="w-full h-full preserve-3d" preserveAspectRatio="none">
-          <!-- Grid Lines -->
-          <line x1="0" y1="20" x2="600" y2="20" stroke="#f1f5f9" stroke-width="1"/>
-          <line x1="0" y1="60" x2="600" y2="60" stroke="#f1f5f9" stroke-width="1"/>
-          <line x1="0" y1="100" x2="600" y2="100" stroke="#f1f5f9" stroke-width="1"/>
-          <line x1="0" y1="140" x2="600" y2="140" stroke="#f1f5f9" stroke-width="1"/>
-          <line x1="0" y1="180" x2="600" y2="180" stroke="#e2e8f0" stroke-width="1"/>
-          
-          <!-- Y-axis labels -->
-          <text x="0" y="25" fill="#94a3b8" font-size="10" font-family="sans-serif">1.5k</text>
-          <text x="0" y="65" fill="#94a3b8" font-size="10" font-family="sans-serif">1.2k</text>
-          <text x="0" y="105" fill="#94a3b8" font-size="10" font-family="sans-serif">900</text>
-          <text x="0" y="145" fill="#94a3b8" font-size="10" font-family="sans-serif">600</text>
-          <text x="0" y="185" fill="#94a3b8" font-size="10" font-family="sans-serif">300</text>
-          <text x="0" y="198" fill="#94a3b8" font-size="10" font-family="sans-serif">0</text>
-          
-          <!-- X-axis labels -->
-          <text x="50" y="198" fill="#64748b" font-size="11" font-family="sans-serif" font-weight="500">Mars</text>
-          <text x="150" y="198" fill="#64748b" font-size="11" font-family="sans-serif" font-weight="500">Avr</text>
-          <text x="250" y="198" fill="#64748b" font-size="11" font-family="sans-serif" font-weight="500">Mai</text>
-          <text x="350" y="198" fill="#64748b" font-size="11" font-family="sans-serif" font-weight="500">Juin</text>
-          <text x="450" y="198" fill="#64748b" font-size="11" font-family="sans-serif" font-weight="500">Juil</text>
-          <text x="550" y="198" fill="#64748b" font-size="11" font-family="sans-serif" font-weight="500">Août</text>
+      <div class="min-w-0">
+        <p class="text-[12px] md:text-[13px] text-gray-500 font-medium leading-tight truncate" [title]="s.label">{{ s.label }}</p>
+        <h3 class="text-xl md:text-2xl font-black text-gray-900 leading-tight">
+          <ng-container *ngIf="loaded[s.key]; else dots">{{ s.total | number:'1.0-0':'fr' }}</ng-container>
+          <ng-template #dots><span class="text-gray-300">…</span></ng-template>
+        </h3>
+        <p class="text-[11px] md:text-xs font-bold mt-0.5 flex items-center gap-1 whitespace-nowrap" [ngClass]="s.thisMonth > 0 ? 'text-[#008d36]' : 'text-gray-400'">
+          +{{ s.thisMonth }} <span class="font-medium text-gray-400">ce mois</span>
+          <i *ngIf="s.thisMonth > 0" class="fa-solid fa-arrow-trend-up"></i>
+        </p>
+      </div>
+    </a>
+  </div>
 
-          <!-- Gradient Definition -->
+  <!-- Graphique et activités récentes -->
+  <div class="flex flex-col lg:flex-row gap-4 md:gap-6 mb-6">
+    <!-- Évolution des adhérents (cumul réel en fin de mois) -->
+    <div class="bg-white p-4 md:p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex-1 min-w-0">
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <h3 class="font-bold text-gray-900 text-[16px]">Évolution des adhérents</h3>
+        <label class="relative border border-gray-200 text-gray-700 text-xs font-semibold rounded-full md:rounded-lg pl-3 pr-8 py-1.5 bg-white">
+          <select [(ngModel)]="chartMonths" (ngModelChange)="onChartPeriodChange()" aria-label="Période du graphique" class="appearance-none bg-transparent focus:outline-none cursor-pointer">
+            <option [ngValue]="6">6 derniers mois</option>
+            <option [ngValue]="12">12 derniers mois</option>
+          </select>
+          <i class="fa-solid fa-chevron-down text-[10px] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        </label>
+      </div>
+      <div class="w-full" [style.aspect-ratio]="chart.width + ' / ' + chart.height">
+        <svg [attr.viewBox]="'0 0 ' + chart.width + ' ' + chart.height" class="w-full h-full" role="img"
+             [attr.aria-label]="'Nombre total d\'adhérents sur les ' + chartMonths + ' derniers mois'">
           <defs>
-            <linearGradient id="chartGradient" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stop-color="#008d36" stop-opacity="0.3"/>
+            <linearGradient id="adhGradient" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stop-color="#008d36" stop-opacity="0.28"/>
               <stop offset="100%" stop-color="#008d36" stop-opacity="0"/>
             </linearGradient>
           </defs>
-          
-          <!-- Area Fill -->
-          <polygon points="50,140 150,120 250,90 350,70 450,45 550,30 550,180 50,180" fill="url(#chartGradient)"/>
-          
-          <!-- Line -->
-          <polyline points="50,140 150,120 250,90 350,70 450,45 550,30" fill="none" stroke="#008d36" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-          
-          <!-- Points -->
-          <circle cx="50" cy="140" r="4" fill="#008d36" stroke="#fff" stroke-width="1.5"/>
-          <circle cx="150" cy="120" r="4" fill="#008d36" stroke="#fff" stroke-width="1.5"/>
-          <circle cx="250" cy="90" r="4" fill="#008d36" stroke="#fff" stroke-width="1.5"/>
-          <circle cx="350" cy="70" r="4" fill="#008d36" stroke="#fff" stroke-width="1.5"/>
-          <circle cx="450" cy="45" r="4" fill="#008d36" stroke="#fff" stroke-width="1.5"/>
-          <circle cx="550" cy="30" r="4" fill="#008d36" stroke="#fff" stroke-width="1.5"/>
+          <g *ngFor="let t of chartYTicks">
+            <line [attr.x1]="chart.left" [attr.x2]="chart.width - chart.right" [attr.y1]="t.y" [attr.y2]="t.y" stroke="#f1f5f9" stroke-width="1"/>
+            <text [attr.x]="chart.left - 8" [attr.y]="t.y + 4" text-anchor="end" fill="#94a3b8" [attr.font-size]="chart.font">{{ t.label }}</text>
+          </g>
+          <polygon *ngIf="chartArea" [attr.points]="chartArea" fill="url(#adhGradient)"/>
+          <polyline *ngIf="chartLine" [attr.points]="chartLine" fill="none" stroke="#008d36" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+          <g *ngFor="let p of chartPoints">
+            <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4.5" fill="#008d36" stroke="#fff" stroke-width="2"><title>{{ p.label }} : {{ p.value }} adhérent(s)</title></circle>
+            <text [attr.x]="p.x" [attr.y]="chart.height - 8" text-anchor="middle" fill="#64748b" [attr.font-size]="chart.font" font-weight="500">{{ p.label }}</text>
+          </g>
         </svg>
       </div>
     </div>
 
-    <!-- Activités récentes -->
-    <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] lg:w-[400px] shrink-0 flex flex-col">
-      <h3 class="font-bold text-gray-900 mb-5">Activités récentes</h3>
-      
-      <div class="flex-1 space-y-4">
-        <!-- Mockup items since we may not have media loaded quickly or beautifully formatted -->
-        <div class="flex gap-4 items-start group cursor-pointer">
-          <div class="w-[100px] h-16 rounded-xl overflow-hidden shrink-0 bg-gray-100">
-            <img src="assets/jamm_ak_xeewal_ui_1787571007726.jpg" alt="Activité récente" class="w-full h-full object-cover group-hover:scale-105 transition-transform" onerror="this.style.display='none'">
+    <!-- Activités récentes (réelles) -->
+    <div class="bg-white p-4 md:p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] lg:w-[400px] shrink-0 flex flex-col">
+      <h3 class="font-bold text-gray-900 text-[16px] mb-4">Activités récentes</h3>
+      <div class="flex-1 divide-y divide-gray-100">
+        <a *ngFor="let a of recentActivities" routerLink="/admin/activites" class="flex gap-3 md:gap-4 items-start py-3 first:pt-0 group">
+          <div class="w-24 h-16 md:w-[100px] rounded-xl overflow-hidden shrink-0 bg-[#e6f3eb] flex items-center justify-center">
+            <img *ngIf="activityImage(a) as img; else noImg" [src]="img" alt="" loading="lazy" (error)="onImageError(a)" class="w-full h-full object-cover group-hover:scale-105 transition-transform">
+            <ng-template #noImg><i class="fa-regular fa-calendar text-[#008d36] text-xl"></i></ng-template>
           </div>
           <div class="flex-1 min-w-0">
-            <h4 class="text-sm font-bold text-gray-800 leading-tight mb-1 truncate">Rencontre avec Khadim Gning</h4>
-            <div class="flex items-center justify-between mt-2">
-              <span class="text-[10px] font-bold text-[#008d36] bg-[#e6f3eb] px-2 py-0.5 rounded-full">TERRAIN</span>
-              <span class="text-[11px] text-gray-400">30/08/2026</span>
+            <h4 class="text-[14px] font-bold text-gray-800 leading-snug break-words line-clamp-3" [title]="a.titre">{{ a.titre }}</h4>
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-1.5">
+              <span *ngIf="a.categorie" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full" [ngClass]="categoryClass(a.categorie)">{{ a.categorie }}</span>
+              <span class="text-[11px] text-gray-400 ml-auto">{{ (a.date || a.createdAt) | date:'dd/MM/yyyy' }}</span>
             </div>
           </div>
-        </div>
-
-        <div class="flex gap-4 items-start group cursor-pointer">
-          <div class="w-[100px] h-16 rounded-xl overflow-hidden shrink-0 bg-gray-100">
-            <img src="assets/set_setal_image_1787576910323.jpg" alt="Activité récente" class="w-full h-full object-cover group-hover:scale-105 transition-transform" onerror="this.style.display='none'">
-          </div>
-          <div class="flex-1 min-w-0">
-            <h4 class="text-sm font-bold text-gray-800 leading-tight mb-1 line-clamp-2">Rencontre avec le responsable du mouvement à Keur</h4>
-            <div class="flex items-center justify-between mt-2">
-              <span class="text-[10px] font-bold text-orange-600 bg-orange-100 px-2 py-0.5 rounded-full">TERRAIN</span>
-              <span class="text-[11px] text-gray-400">29/08/2026</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="flex gap-4 items-start group cursor-pointer">
-          <div class="w-[100px] h-16 rounded-xl overflow-hidden shrink-0 bg-gray-100">
-            <img src="assets/media_1787573242548.jpg" alt="Illustration de la rencontre" class="w-full h-full object-cover group-hover:scale-105 transition-transform" onerror="this.style.display='none'">
-          </div>
-          <div class="flex-1 min-w-0">
-            <h4 class="text-sm font-bold text-gray-800 leading-tight mb-1 line-clamp-2">Rencontre avec LI à celluie de Baye Cheikh Gning</h4>
-            <div class="flex items-center justify-between mt-2">
-              <span class="text-[10px] font-bold text-red-600 bg-red-100 px-2 py-0.5 rounded-full">MEETING</span>
-              <span class="text-[11px] text-gray-400">28/08/2026</span>
-            </div>
-          </div>
-        </div>
+        </a>
+        <p *ngIf="loaded['activites'] && recentActivities.length === 0" class="py-6 text-center text-sm text-gray-400">Aucune activité pour le moment</p>
       </div>
-
-      <button routerLink="/admin/activites" class="w-full text-center text-sm font-bold text-[#008d36] hover:text-[#022c16] transition-colors mt-4 pt-4 border-t border-gray-100">
+      <a routerLink="/admin/activites" class="w-full text-center text-sm font-bold text-[#008d36] hover:text-[#022c16] transition-colors mt-3 pt-3 border-t border-gray-100">
         Voir toutes les activités <i class="fa-solid fa-arrow-right ml-1"></i>
-      </button>
+      </a>
     </div>
   </div>
 
-  <!-- Bottom Section: Adherents and Chart -->
-  <div class="flex flex-col lg:flex-row gap-6">
-    <!-- Derniers adhérents Table -->
-    <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex-1 min-w-0">
-      <div class="flex items-center justify-between mb-6">
-        <h3 class="font-bold text-gray-900">Derniers adhérents</h3>
-        <button routerLink="/admin/adherents" class="bg-[#022c16] text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-2 hover:bg-[#008d36] transition-colors shadow-sm">
+  <!-- Derniers adhérents et répartition -->
+  <div class="flex flex-col lg:flex-row gap-4 md:gap-6">
+    <!-- Derniers adhérents (réels) -->
+    <div class="bg-white p-4 md:p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex-1 min-w-0">
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <h3 class="font-bold text-gray-900 text-[16px]">Derniers adhérents</h3>
+        <a routerLink="/admin/adherents" class="bg-[#022c16] text-white text-xs font-bold px-3.5 py-2 rounded-full md:rounded-xl flex items-center gap-2 hover:bg-[#008d36] transition-colors shadow-sm shrink-0">
           <i class="fa-solid fa-user-group"></i> Voir tous les adhérents
-        </button>
+        </a>
       </div>
 
-      <div class="overflow-x-auto">
+      <!-- Téléphone : liste compacte -->
+      <div class="md:hidden divide-y divide-gray-100">
+        <a *ngFor="let a of recentAdherents" routerLink="/admin/adherents" class="flex items-center gap-3 py-2.5">
+          <div class="w-8 h-8 rounded-full bg-[#e6f3eb] text-[#008d36] font-bold flex items-center justify-center text-xs shrink-0">{{ a.prenom?.charAt(0) }}</div>
+          <div class="min-w-0 flex-1">
+            <p class="text-[14px] font-semibold text-gray-800 truncate">{{ a.prenom }} {{ a.nom }}</p>
+            <p class="text-[12px] text-gray-500 truncate">{{ a.telephone }} · {{ a.quartier }}</p>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0" [ngClass]="statutClass(a.statut)">{{ a.statut }}</span>
+        </a>
+      </div>
+
+      <!-- Tablette / ordinateur : tableau -->
+      <div class="hidden md:block overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead>
             <tr class="bg-gray-50/80 text-[10px] font-black text-gray-400 uppercase tracking-wider">
-              <th class="p-3 rounded-l-xl">ADHÉRENT</th>
-              <th class="p-3">CONTACT</th>
-              <th class="p-3">QUARTIER</th>
-              <th class="p-3">DATE D'ADHÉSION</th>
-              <th class="p-3">STATUT</th>
-              <th class="p-3">PIÈCE D'IDENTITÉ</th>
-              <th class="p-3 rounded-r-xl w-12 text-center">ACTIONS</th>
+              <th class="p-3 rounded-l-xl">Adhérent</th>
+              <th class="p-3">Contact</th>
+              <th class="p-3">Quartier</th>
+              <th class="p-3">Date d'adhésion</th>
+              <th class="p-3">Statut</th>
+              <th class="p-3 rounded-r-xl">Pièce d'identité</th>
             </tr>
           </thead>
           <tbody class="text-sm divide-y divide-gray-50">
-            <tr *ngFor="let a of recentAdherents; let i = index" class="hover:bg-gray-50/50 transition-colors group">
+            <tr *ngFor="let a of recentAdherents" class="hover:bg-gray-50/50 transition-colors">
               <td class="p-3 py-4">
                 <div class="flex items-center gap-3">
-                  <div class="w-8 h-8 rounded-full bg-[#e6f3eb] text-[#008d36] font-bold flex items-center justify-center text-xs">
-                    {{ a.prenom.charAt(0) }}
-                  </div>
+                  <div class="w-8 h-8 rounded-full bg-[#e6f3eb] text-[#008d36] font-bold flex items-center justify-center text-xs">{{ a.prenom?.charAt(0) }}</div>
                   <span class="font-semibold text-gray-800">{{ a.prenom }} {{ a.nom }}</span>
                 </div>
               </td>
-              <td class="p-3 text-gray-500 font-medium text-[13px]">{{ a.telephone || '+221 77 171 90 13' }}</td>
-              <td class="p-3 text-gray-600">{{ a.quartier || 'Nguinth' }}</td>
-              <td class="p-3 text-gray-500 font-medium text-[13px]">{{ (a.createdAt | date:'dd/MM/yyyy') || '30/08/2026' }}</td>
+              <td class="p-3 text-gray-500 font-medium text-[13px]">{{ a.telephone }}</td>
+              <td class="p-3 text-gray-600">{{ a.quartier }}</td>
+              <td class="p-3 text-gray-500 font-medium text-[13px]">{{ a.createdAt | date:'dd/MM/yyyy' }}</td>
+              <td class="p-3"><span class="text-[10px] font-bold px-2.5 py-1 rounded-md" [ngClass]="statutClass(a.statut)">{{ a.statut }}</span></td>
               <td class="p-3">
-                <span *ngIf="a.statut === 'NOUVEAU' || i === 0" class="text-[10px] font-bold text-orange-600 bg-orange-100 px-2.5 py-1 rounded-md">NOUVEAU</span>
-                <span *ngIf="a.statut !== 'NOUVEAU' && i !== 0" class="text-[10px] font-bold text-[#008d36] bg-[#e6f3eb] px-2.5 py-1 rounded-md">ACTIF</span>
+                <a *ngIf="a.carteRectoUrl || a.carteVersoUrl" routerLink="/admin/adherents" class="text-[11px] font-bold text-[#008d36] bg-[#e6f3eb] hover:bg-[#d1e8d9] px-2.5 py-1.5 rounded-lg transition-colors inline-flex items-center gap-1.5">
+                  <i class="fa-solid fa-id-card"></i> Fournie
+                </a>
+                <span *ngIf="!a.carteRectoUrl && !a.carteVersoUrl" class="text-[11px] font-bold text-gray-400 bg-gray-100 px-2.5 py-1.5 rounded-lg">Aucune</span>
               </td>
-              <td class="p-3">
-                <button class="text-[11px] font-bold text-[#008d36] bg-[#e6f3eb] hover:bg-[#d1e8d9] px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5">
-                  <i class="fa-solid fa-id-card"></i> Voir pièce
-                </button>
-              </td>
-              <td class="p-3 text-center">
-                <button aria-label="Options" class="text-gray-400 hover:text-gray-700 transition-colors p-1"><i class="fa-solid fa-ellipsis-vertical"></i></button>
-              </td>
-            </tr>
-            <!-- Fill in remaining rows if less than 3 for mockup accuracy -->
-            <tr *ngIf="recentAdherents.length < 3" class="hover:bg-gray-50/50 transition-colors">
-              <td class="p-3 py-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-8 h-8 rounded-full bg-[#e6f3eb] text-[#008d36] font-bold flex items-center justify-center text-xs">B</div>
-                  <span class="font-semibold text-gray-800">Mamadou DIOP</span>
-                </div>
-              </td>
-              <td class="p-3 text-gray-500 font-medium text-[13px]">+221 76 543 21 09</td>
-              <td class="p-3 text-gray-600">Bambilor</td>
-              <td class="p-3 text-gray-500 font-medium text-[13px]">29/08/2026</td>
-              <td class="p-3"><span class="text-[10px] font-bold text-[#008d36] bg-[#e6f3eb] px-2.5 py-1 rounded-md">ACTIF</span></td>
-              <td class="p-3">
-                <button class="text-[11px] font-bold text-[#008d36] bg-[#e6f3eb] hover:bg-[#d1e8d9] px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5">
-                  <i class="fa-solid fa-id-card"></i> Voir pièce
-                </button>
-              </td>
-              <td class="p-3 text-center"><button aria-label="Options" class="text-gray-400 hover:text-gray-700 transition-colors p-1"><i class="fa-solid fa-ellipsis-vertical"></i></button></td>
-            </tr>
-            <tr *ngIf="recentAdherents.length < 2" class="hover:bg-gray-50/50 transition-colors">
-              <td class="p-3 py-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-8 h-8 rounded-full bg-[#e6f3eb] text-[#008d36] font-bold flex items-center justify-center text-xs">C</div>
-                  <span class="font-semibold text-gray-800">Awa FALL</span>
-                </div>
-              </td>
-              <td class="p-3 text-gray-500 font-medium text-[13px]">+221 78 112 45 67</td>
-              <td class="p-3 text-gray-600">Yaraté</td>
-              <td class="p-3 text-gray-500 font-medium text-[13px]">28/08/2026</td>
-              <td class="p-3"><span class="text-[10px] font-bold text-[#008d36] bg-[#e6f3eb] px-2.5 py-1 rounded-md">ACTIF</span></td>
-              <td class="p-3">
-                <button class="text-[11px] font-bold text-[#008d36] bg-[#e6f3eb] hover:bg-[#d1e8d9] px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5">
-                  <i class="fa-solid fa-id-card"></i> Voir pièce
-                </button>
-              </td>
-              <td class="p-3 text-center"><button aria-label="Options" class="text-gray-400 hover:text-gray-700 transition-colors p-1"><i class="fa-solid fa-ellipsis-vertical"></i></button></td>
             </tr>
           </tbody>
         </table>
       </div>
+      <p *ngIf="loaded['adherents'] && recentAdherents.length === 0" class="py-6 text-center text-sm text-gray-400">Aucun adhérent pour le moment</p>
     </div>
 
-    <!-- Répartition par quartier Chart -->
-    <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] lg:w-[320px] shrink-0">
-      <h3 class="font-bold text-gray-900 mb-6">Répartition par quartier</h3>
-      
-      <div class="flex items-center gap-6 mb-8">
-        <!-- Doughnut chart using CSS conic-gradient -->
-        <div class="w-28 h-28 rounded-full relative shrink-0 shadow-inner" style="background: conic-gradient(#008d36 0% 35%, #10b981 35% 60%, #6ee7b7 60% 80%, #d1fae5 80% 100%);">
-          <!-- Inner circle to make it a doughnut -->
-          <div class="absolute inset-2 bg-white rounded-full flex flex-col items-center justify-center">
-            <span class="text-lg font-black text-gray-900 leading-none">1 248</span>
-            <span class="text-[10px] font-medium text-gray-500 mt-0.5">Adhérents</span>
+    <!-- Répartition par quartier (réelle) + objectif -->
+    <div class="bg-white p-4 md:p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] lg:w-[340px] shrink-0">
+      <h3 class="font-bold text-gray-900 text-[16px] mb-4">Répartition par quartier</h3>
+      <div class="flex items-center gap-5 mb-6">
+        <div class="w-32 h-32 md:w-28 md:h-28 rounded-full relative shrink-0" [style.background]="quartierGradient">
+          <div class="absolute inset-3 md:inset-2 bg-white rounded-full flex flex-col items-center justify-center">
+            <span class="text-xl md:text-lg font-black text-gray-900 leading-none">{{ totalAdherents | number:'1.0-0':'fr' }}</span>
+            <span class="text-[11px] md:text-[10px] font-medium text-gray-500 mt-0.5">Adhérents</span>
           </div>
         </div>
-        
-        <!-- Legend -->
-        <div class="flex-1 space-y-2.5">
-          <div *ngFor="let q of quartierStats" class="flex items-center justify-between text-xs">
-            <div class="flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full" [ngClass]="q.color"></span>
-              <span class="text-gray-600">{{ q.name }}</span>
+        <div class="flex-1 min-w-0 space-y-2.5">
+          <div *ngFor="let q of quartierStats" class="flex items-center justify-between gap-2 text-[13px] md:text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" [style.background]="q.color"></span>
+              <span class="text-gray-700 truncate" [title]="q.name">{{ q.name }}</span>
             </div>
-            <span class="font-medium text-gray-400 w-16 text-right">{{ q.percent }}% ({{ q.count }})</span>
+            <span class="font-medium text-gray-500 shrink-0">{{ q.percent }}% ({{ q.count }})</span>
           </div>
+          <p *ngIf="loaded['adherents'] && quartierStats.length === 0" class="text-xs text-gray-400">Pas encore de données</p>
         </div>
       </div>
-      
-      <!-- Objectif 2026 Box -->
+
+      <!-- Objectif annuel -->
       <div class="bg-[#f0f9f4] p-4 rounded-xl border border-[#d1e8d9]">
         <div class="flex items-start justify-between mb-3">
           <div class="flex items-center gap-3">
             <i class="fa-solid fa-user-group text-[#008d36] text-xl"></i>
             <div>
-              <p class="text-sm font-bold text-gray-900">Objectif 2026</p>
-              <p class="text-xs text-gray-500">2 000 adhérents</p>
+              <p class="text-sm font-bold text-gray-900">Objectif {{ objectiveYear }}</p>
+              <p class="text-xs text-gray-500">{{ objectiveTarget | number:'1.0-0':'fr' }} adhérents</p>
             </div>
           </div>
-          <span class="text-sm font-black text-[#008d36]">62%</span>
+          <span class="text-sm font-black text-[#008d36]">{{ objectivePercent }}%</span>
         </div>
-        
-        <!-- Progress bar -->
-        <div class="w-full bg-white h-2 rounded-full overflow-hidden shadow-inner">
-          <div class="bg-[#022c16] h-full rounded-full" style="width: 62%;"></div>
+        <div class="w-full bg-white h-2 rounded-full overflow-hidden shadow-inner" role="progressbar" [attr.aria-valuenow]="objectivePercent" aria-valuemin="0" aria-valuemax="100">
+          <div class="bg-[#022c16] h-full rounded-full transition-all" [style.width.%]="objectivePercent"></div>
         </div>
       </div>
     </div>

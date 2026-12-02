@@ -9,6 +9,7 @@ import {
   inject
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { tap } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -20,6 +21,7 @@ import { RbacService } from '../../../../core/services/rbac.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { BulkActionsBarComponent } from '../../../../shared/components/bulk-actions-bar/bulk-actions-bar.component';
 import { CloudinaryUploadService } from '../../../../core/services/cloudinary-upload.service';
+import { BackgroundSaveService, BackgroundFile, BackgroundJob } from '../../../../core/services/background-save.service';
 import { environment } from '../../../../../environments/environment';
 
 @Component({
@@ -334,8 +336,8 @@ import { environment } from '../../../../../environments/environment';
                 <div *ngFor="let media of mediaFiles(); let i = index" class="relative group rounded-xl overflow-hidden border border-gray-200 bg-gray-100 h-24">
                   <img *ngIf="media.type === 'PHOTOS'" [src]="media.previewUrl" class="w-full h-full object-cover" />
                   <video *ngIf="media.type === 'VIDEOS'" [src]="media.previewUrl" class="w-full h-full object-cover" muted></video>
-                  <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <button (click)="removeMedia(i)" class="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center text-white hover:bg-red-600 shadow-sm">
+                  <div class="absolute top-1.5 right-1.5">
+                    <button (click)="removeMedia(i)" title="Retirer ce média" class="w-7 h-7 bg-red-500 rounded-lg flex items-center justify-center text-white hover:bg-red-600 shadow-sm">
                       <i class="fa-solid fa-trash text-xs"></i>
                     </button>
                   </div>
@@ -352,23 +354,12 @@ import { environment } from '../../../../../environments/environment';
                   <div *ngFor="let url of existingMediaUrls(); let i = index" class="relative group rounded-xl overflow-hidden border border-gray-200 bg-gray-100 h-24">
                     <img *ngIf="!url.match('\\\\.(mp4|webm|mov|avi)($|\\\\?)')" [src]="url" class="w-full h-full object-cover" />
                     <video *ngIf="url.match('\\\\.(mp4|webm|mov|avi)($|\\\\?)') || url.includes('/video/upload')" [src]="url" class="w-full h-full object-cover" muted></video>
-                    <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <button (click)="removeExistingMedia(i)" class="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center text-white hover:bg-red-600 shadow-sm">
+                    <div class="absolute top-1.5 right-1.5">
+                      <button (click)="removeExistingMedia(i)" title="Retirer ce média" class="w-7 h-7 bg-red-500 rounded-lg flex items-center justify-center text-white hover:bg-red-600 shadow-sm">
                         <i class="fa-solid fa-trash text-xs"></i>
                       </button>
                     </div>
                   </div>
-                </div>
-              </div>
-
-              <!-- Barre de progression upload -->
-              <div *ngIf="isUploadingFiles()" class="mt-3 space-y-2">
-                <div *ngFor="let p of uploadProgresses()" class="flex items-center gap-3">
-                  <span class="text-[11px] text-gray-500 font-medium truncate flex-1 max-w-[180px]">{{ p.name }}</span>
-                  <div class="flex-1 bg-gray-100 rounded-full h-2 overflow-hidden">
-                    <div class="bg-[#008d36] h-2 rounded-full transition-all duration-300" [style.width]="p.percent + '%'"></div>
-                  </div>
-                  <span class="text-[11px] font-bold text-[#008d36] w-8 text-right">{{ p.percent }}%</span>
                 </div>
               </div>
 
@@ -383,14 +374,10 @@ import { environment } from '../../../../../environments/environment';
             <button (click)="closeModal()" class="px-5 py-2.5 text-sm font-bold text-gray-600 bg-white border border-gray-200 hover:bg-gray-50 rounded-xl transition-colors shadow-sm">
               Annuler
             </button>
-            <button (click)="submitForm()" [disabled]="isSubmitting() || !formData.titre" class="px-6 py-2.5 text-sm font-bold text-white bg-[#022c16] hover:bg-[#008d36] rounded-xl shadow-sm transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-              <span *ngIf="!isSubmitting()" class="flex items-center gap-2">
+            <button (click)="submitForm()" [disabled]="!formData.titre" class="px-6 py-2.5 text-sm font-bold text-white bg-[#022c16] hover:bg-[#008d36] rounded-xl shadow-sm transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+              <span class="flex items-center gap-2">
                 <i class="fa-solid" [class.fa-plus]="isCreating()" [class.fa-save]="!isCreating()"></i>
                 {{ isCreating() ? 'Créer' : 'Enregistrer' }}
-              </span>
-              <span *ngIf="isSubmitting()" class="flex items-center gap-2">
-                <i class="fa-solid fa-circle-notch fa-spin"></i>
-                Enregistrement...
               </span>
             </button>
           </div>
@@ -451,6 +438,7 @@ import { environment } from '../../../../../environments/environment';
 export class AdminactivitesComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
+  private bgSave = inject(BackgroundSaveService);
 
   activites = signal<any[]>([]);
   total = computed(() => this.activites().length);
@@ -486,15 +474,14 @@ export class AdminactivitesComponent implements OnInit {
   confirmActionId = signal<any>(null);
   currentActiviteId = signal<string | null>(null);
   isCreating = signal(true);
-  isUploadingFiles = signal(false);
-  isSubmitting = signal(false);
 
   mediaFiles = signal<
     { blob: File | Blob; previewUrl: string; type: string; name: string }[]
   >([]);
   existingMediaUrls = signal<string[]>([]);
+  /** Médias présents à l'ouverture de la modification (pour supprimer de Cloudinary ceux qui sont retirés). */
+  private originalMediaUrls: string[] = [];
   mediaError = signal('');
-  uploadProgresses = signal<{ name: string; percent: number }[]>([]);
 
   formData = {
     titre: '',
@@ -542,6 +529,62 @@ constructor(private adminData: AdminDataService, public rbac: RbacService, priva
   ngOnInit() {
     this.loadCategories();
     this.loadActivites();
+    // Mettre à jour la liste quand un enregistrement en arrière-plan réussit
+    this.bgSave.completed$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((job) => {
+      if (job.spec.module === 'activites') this.applySavedActivite(job);
+    });
+    // « Corriger » depuis le panneau des enregistrements
+    this.bgSave.editRequested$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((module) => {
+      if (module === 'activites') this.restoreFromJob(this.bgSave.takeEditRequest('activites'));
+    });
+    this.restoreFromJob(this.bgSave.takeEditRequest('activites'));
+  }
+
+  /** Après un enregistrement réussi : même mise à jour locale de la liste qu'avant. */
+  private applySavedActivite(job: BackgroundJob) {
+    const saved = job.result?.data;
+    if (!saved?.id) {
+      this.loadActivites();
+      return;
+    }
+    if (job.spec.snapshot?.isCreating) {
+      this.activites.update((list) => [saved, ...list.filter((item) => item.id !== saved.id)]);
+    } else {
+      this.activites.update((list) => list.map((item) => (item.id === saved.id ? saved : item)));
+    }
+    this.cdr.markForCheck();
+  }
+
+  /** Rouvre le formulaire à l'identique après un enregistrement en échec (« Corriger »). */
+  private restoreFromJob(job: BackgroundJob | null) {
+    const snap = job?.spec.snapshot;
+    if (!snap) return;
+    this.isCreating.set(snap.isCreating);
+    this.currentActiviteId.set(snap.currentActiviteId);
+    this.formData = { ...snap.formData };
+    this.mediaFiles.set([...(snap.mediaFiles || [])]);
+    this.existingMediaUrls.set([...(snap.existingMediaUrls || [])]);
+    this.originalMediaUrls = [...(snap.originalMediaUrls || [])];
+    this.mediaError.set('');
+    this.showModal.set(true);
+    this.cdr.markForCheck();
+  }
+
+  /** Remet le formulaire à zéro (après envoi en arrière-plan). */
+  private resetForm() {
+    this.isCreating.set(true);
+    this.currentActiviteId.set(null);
+    this.formData = {
+      titre: '',
+      description: '',
+      categorie: this.categories()[0]?.value || '',
+      date: new Date().toISOString().split('T')[0],
+      typeMedia: 'PHOTOS',
+    };
+    this.mediaFiles.set([]);
+    this.existingMediaUrls.set([]);
+    this.originalMediaUrls = [];
+    this.mediaError.set('');
   }
 
   private loadCategories() {
@@ -625,6 +668,7 @@ constructor(private adminData: AdminDataService, public rbac: RbacService, priva
     };
     this.mediaFiles.set([]);
     this.existingMediaUrls.set([]);
+    this.originalMediaUrls = [];
     this.mediaError.set('');
     this.showModal.set(true);
   }
@@ -646,6 +690,7 @@ constructor(private adminData: AdminDataService, public rbac: RbacService, priva
     this.existingMediaUrls.set(
       a.mediaUrl ? a.mediaUrl.split(',').filter((u: string) => u.trim()) : []
     );
+    this.originalMediaUrls = [...this.existingMediaUrls()];
     this.mediaFiles.set([]);
     this.mediaError.set('');
     this.showModal.set(true);
@@ -748,116 +793,109 @@ constructor(private adminData: AdminDataService, public rbac: RbacService, priva
     this.existingMediaUrls.update((list) => list.filter((_, i) => i !== index));
   }
 
-  async submitForm() {
+  /**
+   * Enregistrement en ARRIÈRE-PLAN : le formulaire se ferme tout de suite, l'admin peut saisir
+   * l'activité suivante. Les médias (gardés en local jusqu'ici) sont envoyés sur Cloudinary puis
+   * l'activité est enregistrée ; en cas d'échec, les médias envoyés sont supprimés et « Corriger »
+   * rouvre ce formulaire avec tout ce qui a été saisi.
+   */
+  submitForm() {
     if (!this.formData.titre) {
       this.mediaError.set('Veuillez saisir un titre.');
       return;
     }
-
-    this.isSubmitting.set(true);
+    // Vérifié ici pour ne pas lancer un enregistrement en arrière-plan voué à l'échec
+    if (!this.formData.categorie) {
+      this.mediaError.set('Veuillez choisir une catégorie (à créer dans « Quartiers & Catégories » si la liste est vide).');
+      return;
+    }
     this.mediaError.set('');
 
-    try {
-      const currentExisting = [...this.existingMediaUrls()];
-      const currentNew = [...this.mediaFiles()];
-      let allMediaUrls: string[] = [...currentExisting];
+    const isCreating = this.isCreating();
+    const activiteId = this.currentActiviteId();
+    const formData = { ...this.formData };
+    const currentExisting = [...this.existingMediaUrls()];
+    const currentNew = [...this.mediaFiles()];
 
-      if (currentNew.length > 0) {
-        this.isUploadingFiles.set(true);
-        // Initialiser la progression pour chaque fichier
-        this.uploadProgresses.set(currentNew.map(m => ({ name: m.name, percent: 0 })));
+    const payload: Record<string, any> = {
+      titre: formData.titre,
+      description: formData.description,
+      categorie: formData.categorie,
+      date: formData.date
+        ? new Date(formData.date).toISOString()
+        : new Date().toISOString(),
+    };
 
-        // Upload séquentiel pour éviter de saturer la bande passante
-        for (let i = 0; i < currentNew.length; i++) {
-          const media = currentNew[i];
-          try {
-            const url = await this.cloudinaryUpload.uploadDirect(
-              media.blob,
-              media.name,
-              (percent) => {
-                this.uploadProgresses.update(list =>
-                  list.map((p, idx) => idx === i ? { ...p, percent } : p)
-                );
-                this.cdr.markForCheck();
-              }
-            );
-            allMediaUrls.push(url.url);
-          } catch (err: any) {
-            throw new Error(`Erreur upload de "${media.name}" : ${err.message}`);
-          }
+    // Chaque nouveau média est envoyé (dans l'ordre) dans un champ temporaire, puis
+    // mediaUrl est reconstruit dans save() au même format qu'avant (URLs séparées par des virgules).
+    const files: BackgroundFile[] = currentNew.map((media, i) => ({
+      field: `__media_${i}`,
+      file: media.blob instanceof File ? media.blob : new File([media.blob], media.name, { type: media.blob.type }),
+      uploader: (file: File) => this.cloudinaryUpload.uploadDirect(file, media.name).then((res) => res.url),
+    }));
+    const tempFields = files.map((f) => f.field);
+
+    // Médias existants retirés pendant la modification : supprimés de Cloudinary une fois l'enregistrement réussi
+    const removed = isCreating ? [] : this.originalMediaUrls.filter((url) => !currentExisting.includes(url));
+
+    this.bgSave.enqueue({
+      module: 'activites',
+      route: '/admin/activites',
+      label: isCreating
+        ? `Ajout de l'activité « ${formData.titre} »`
+        : `Modification de l'activité « ${formData.titre} »`,
+      payload,
+      files,
+      deleteOnSuccess: removed,
+      save: (p) => {
+        const allMediaUrls: string[] = [
+          ...currentExisting,
+          ...tempFields.map((field) => p[field]).filter((u): u is string => !!u),
+        ];
+        const totalMedia = allMediaUrls.length;
+        const data: any = {
+          titre: p['titre'],
+          description: p['description'],
+          categorie: p['categorie'],
+          date: p['date'],
+          mediaCount: totalMedia,
+          statut: 'PUBLIE',
+        };
+
+        if (totalMedia > 0) {
+          data.mediaUrl = allMediaUrls.join(',');
+          const hasVideo = allMediaUrls.some((url) =>
+            url.match('\\.(mp4|webm|mov|avi)($|\\?)') || url.includes('/video/upload')
+          );
+          data.typeMedia = hasVideo ? 'VIDEOS' : 'PHOTOS';
         }
 
-        this.isUploadingFiles.set(false);
-        this.uploadProgresses.set([]);
-      }
-
-      const totalMedia = allMediaUrls.length;
-      const data: any = {
-        titre: this.formData.titre,
-        description: this.formData.description,
-        categorie: this.formData.categorie,
-        date: this.formData.date
-          ? new Date(this.formData.date).toISOString()
-          : new Date().toISOString(),
-        mediaCount: totalMedia,
-        statut: 'PUBLIE',
-      };
-
-      if (totalMedia > 0) {
-        data.mediaUrl = allMediaUrls.join(',');
-        const hasVideo = allMediaUrls.some((url) =>
-          url.match('\\.(mp4|webm|mov|avi)($|\\?)') || url.includes('/video/upload')
-        );
-        data.typeMedia = hasVideo ? 'VIDEOS' : 'PHOTOS';
-      }
-
-      if (this.isCreating()) {
-        this.adminData.createEntity('activites', data).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-          next: (res: any) => {
-            this.isSubmitting.set(false);
-            this.showModal.set(false);
-            this.mediaFiles.set([]);
-            this.existingMediaUrls.set([]);
-            this.activites.update((list) => [res.data, ...list]);
-            // Push notification si publiée
+        const request = isCreating
+          ? this.adminData.createEntity('activites', data)
+          : this.adminData.updateEntity('activites', activiteId!, data);
+        // Push notification si publiée (uniquement après un enregistrement réussi)
+        return request.pipe(
+          tap((res: any) => {
             if (data.statut === 'PUBLIE') {
-              this.sendPushNotification(res?.data || data, true);
+              this.sendPushNotification(res?.data || data, isCreating);
             }
-          },
-          error: () => {
-            this.isSubmitting.set(false);
-            this.mediaError.set('Erreur lors de la création.');
-          },
-        });
-      } else {
-        this.adminData
-          .updateEntity('activites', this.currentActiviteId()!, data)
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: (res: any) => {
-              this.isSubmitting.set(false);
-              this.showModal.set(false);
-              this.mediaFiles.set([]);
-              this.existingMediaUrls.set([]);
-              this.activites.update((list) =>
-                list.map((item) => (item.id === res.data.id ? res.data : item)),
-              );
-              // Push notification si publiée
-              if (data.statut === 'PUBLIE') {
-                this.sendPushNotification(res?.data || data, false);
-              }
-            },
-            error: () => {
-              this.isSubmitting.set(false);
-              this.mediaError.set('Erreur lors de la modification.');
-            },
-          });
-      }
-    } catch (err: any) {
-      this.isSubmitting.set(false);
-      this.isUploadingFiles.set(false);
-      this.mediaError.set(err.message || 'Erreur réseau.');
-    }
+          }),
+        );
+      },
+      snapshot: {
+        isCreating,
+        currentActiviteId: activiteId,
+        formData,
+        mediaFiles: currentNew,
+        existingMediaUrls: currentExisting,
+        originalMediaUrls: [...this.originalMediaUrls],
+      },
+    });
+
+    // Le formulaire est libéré immédiatement pour la saisie suivante
+    this.showModal.set(false);
+    this.resetForm();
+    this.cdr.markForCheck();
   }
 
   private sendPushNotification(activite: any, isNew: boolean) {
