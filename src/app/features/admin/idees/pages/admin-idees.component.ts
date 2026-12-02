@@ -90,7 +90,14 @@ import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit'
     </div>
 
     <!-- Empty state -->
-    <div *ngIf="!isLoading && idees.length === 0" class="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+    <!-- Échec du chargement : la vraie raison, au lieu d'un chargement sans fin -->
+    <div *ngIf="!isLoading && loadError" class="flex flex-col items-center justify-center text-center gap-3 py-12 px-6 bg-red-50 rounded-2xl border border-red-100 mb-6" role="alert">
+      <i class="fa-solid fa-triangle-exclamation text-2xl text-red-500"></i>
+      <p class="text-sm font-semibold text-red-700">{{ loadError }}</p>
+      <button type="button" (click)="refreshData(true)" class="px-4 py-2 rounded-xl bg-white border border-red-200 text-sm font-bold text-red-700 hover:bg-red-100"><i class="fa-solid fa-rotate-right mr-1.5"></i>Réessayer</button>
+    </div>
+
+    <div *ngIf="!isLoading && !loadError && idees.length === 0" class="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
       <div class="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mb-4">
         <i class="fa-regular fa-lightbulb text-3xl text-gray-300"></i>
       </div>
@@ -358,11 +365,22 @@ export class AdminideesComponent implements OnInit, OnDestroy {
 
   ngOnInit() { this.refreshData(); }
 
+  /** Message affiché si les idées ne se chargent pas. */
+  loadError = '';
+  private describeLoadError(err: any): string {
+    if (err?.name === 'TimeoutError') return 'Le serveur ne répond pas (plus de 30 s). Réessayez dans un instant.';
+    if (err?.status === 0) return 'Serveur injoignable : vérifiez votre connexion internet.';
+    if (err?.status === 401) return 'Votre session a expiré : reconnectez-vous.';
+    if (err?.status === 403) return "Votre profil n'a pas le droit de consulter les idées (droit « Consulter les idées »).";
+    return `Impossible de charger les idées (erreur ${err?.status || '?'}${err?.error?.message ? ' : ' + err.error.message : ''}).`;
+  }
+
   refreshData(force = false) {
     if (force) { this.adminData.invalidate('idees'); this.isLoading = true; this.cdr.markForCheck(); }
+    this.loadError = '';
     this.adminData.getIdees().subscribe({
       next: (res: any) => { this.idees = res.data || []; this.total = res.total ?? this.idees.length; this.isLoading = false; this.cdr.markForCheck(); },
-      error: () => { this.isLoading = false; this.cdr.markForCheck(); }
+      error: (err: any) => { this.isLoading = false; this.loadError = this.describeLoadError(err); this.cdr.markForCheck(); }
     });
   }
 
