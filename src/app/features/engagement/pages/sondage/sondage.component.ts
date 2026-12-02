@@ -31,9 +31,8 @@ export class SondageComponent implements OnInit {
     this.publicData.getSondages().subscribe({
       next: (res: any) => {
         if (res.data) {
-          // Filter to only show active sondages
-          const activeSondages = res.data.filter((s: any) => s.statut === 'ACTIF');
-          this.sondages.set(activeSondages);
+          // Le serveur ne renvoie que les statuts choisis par l'admin (Actif, et Clos s'il l'autorise)
+          this.sondages.set(res.data);
         }
         this.isLoading.set(false);
       },
@@ -41,6 +40,16 @@ export class SondageComponent implements OnInit {
         this.isLoading.set(false);
       }
     });
+  }
+
+  /** Sondage clos (votes fermés) : on affiche seulement les résultats. */
+  isClosed(s: any): boolean {
+    return s?.statut !== 'ACTIF';
+  }
+
+  /** Résultats visibles après un vote, ou directement si le sondage est clos. */
+  showResults(s: any): boolean {
+    return !!this.hasVoted()[s?.id] || this.isClosed(s);
   }
 
   loadVotedStatus() {
@@ -63,13 +72,13 @@ export class SondageComponent implements OnInit {
   }
 
   selectOption(sondageId: string, optionId: string) {
-    if (this.hasVoted()[sondageId]) return;
+    if (this.hasVoted()[sondageId] || this.isClosed(this.sondages().find((x: any) => x.id === sondageId))) return;
     this.selectedOptions.update(opts => ({ ...opts, [sondageId]: optionId }));
   }
 
   voter(sondageId: string) {
     const optionId = this.selectedOptions()[sondageId];
-    if (!optionId || this.hasVoted()[sondageId]) return;
+    if (!optionId || this.hasVoted()[sondageId] || this.isClosed(this.sondages().find((x: any) => x.id === sondageId))) return;
 
     this.publicData.postSondageVote(sondageId, optionId).subscribe({
       next: (res: any) => {

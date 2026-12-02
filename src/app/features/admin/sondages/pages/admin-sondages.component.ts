@@ -11,11 +11,13 @@ import { RbacService } from '../../../../core/services/rbac.service';
 import { CloudinaryUploadService } from '../../../../core/services/cloudinary-upload.service';
 import { BackgroundSaveService, BackgroundFile, BackgroundJob } from '../../../../core/services/background-save.service';
 
+import { PublicVisibilityComponent } from '../../../../shared/components/public-visibility/public-visibility.component';
+
 @Component({
   selector: 'app-admin-sondages',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, AlertPopupComponent, ConfirmDialogComponent, BulkActionsBarComponent],
+  imports: [CommonModule, FormsModule, AlertPopupComponent, ConfirmDialogComponent, BulkActionsBarComponent, PublicVisibilityComponent],
   template: `
   <div class="animate-fade-in-up max-w-[1600px] mx-auto">
 
@@ -81,6 +83,9 @@ import { BackgroundSaveService, BackgroundFile, BackgroundJob } from '../../../.
     </div>
 
     <!-- Select All Bar -->
+    <!-- Visibilité sur le site public (même principe que l'Agenda) -->
+    <app-public-visibility module="sondages" [items]="sondages" [canEdit]="rbac.hasPermission('sondages.update')"></app-public-visibility>
+
     <div *ngIf="!isLoading && sondages.length > 0" class="mb-4 flex items-center gap-3 bg-white p-4 rounded-2xl border border-gray-100">
       <input type="checkbox" [checked]="selectedIds.size === sondages.length && sondages.length > 0" (change)="toggleAllSelection()" class="w-4 h-4 cursor-pointer accent-[#008d36]">
       <span class="text-sm font-semibold text-gray-600">Sélectionner tout ({{ sondages.length }})</span>
@@ -352,7 +357,7 @@ export class AdminsondagesComponent implements OnInit, OnDestroy {
       this.cdr.markForCheck();
     } else if (type === 'Clôturer' && id) {
       this.isLoading = true;
-      this.adminData.updateEntity('sondages', id, { statut: 'CLOTURE' }).pipe(
+      this.adminData.updateEntity('sondages', id, { statut: 'CLOS' }).pipe(
         takeUntil(this.destroy$)
       ).subscribe(() => {
         this.showAlert('Sondage clôturé avec succès', 'success');

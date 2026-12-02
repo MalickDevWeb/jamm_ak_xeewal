@@ -35,8 +35,11 @@
                 <div class="absolute top-0 right-0 w-32 h-32 bg-brand-green/5 rounded-bl-[100px] -z-10 transition-transform group-hover:scale-110"></div>
                 
                 <div class="flex items-center justify-between mb-6">
-                    <div class="text-brand-yellow font-black text-xs uppercase tracking-widest bg-brand-yellow/10 px-4 py-1.5 rounded-full border border-brand-yellow/20">
+                    <div *ngIf="!isClosed(sondage)" class="text-brand-yellow font-black text-xs uppercase tracking-widest bg-brand-yellow/10 px-4 py-1.5 rounded-full border border-brand-yellow/20">
                         Sondage Actif
+                    </div>
+                    <div *ngIf="isClosed(sondage)" class="text-gray-500 font-black text-xs uppercase tracking-widest bg-gray-100 px-4 py-1.5 rounded-full border border-gray-200 flex items-center gap-1.5">
+                        <i class="fa-solid fa-lock text-[10px]"></i> Sondage clos
                     </div>
                     <div class="text-gray-400 text-sm font-bold flex items-center gap-2">
                         <i class="fa-solid fa-users"></i> {{ sondage.participants }} participant(s)
@@ -51,33 +54,33 @@
                          (click)="selectOption(sondage.id, option.id)"
                          class="relative p-4 md:p-5 border-2 rounded-2xl transition-all overflow-hidden"
                          [ngClass]="{
-                           'cursor-pointer': !hasVoted()[sondage.id],
-                           'border-brand-green bg-brand-green/5': !hasVoted()[sondage.id] && selectedOptions()[sondage.id] === option.id,
-                           'border-gray-200 hover:bg-gray-50': !hasVoted()[sondage.id] && selectedOptions()[sondage.id] !== option.id,
-                           'border-gray-100 bg-gray-50': hasVoted()[sondage.id]
+                           'cursor-pointer': !showResults(sondage),
+                           'border-brand-green bg-brand-green/5': !showResults(sondage) && selectedOptions()[sondage.id] === option.id,
+                           'border-gray-200 hover:bg-gray-50': !showResults(sondage) && selectedOptions()[sondage.id] !== option.id,
+                           'border-gray-100 bg-gray-50': showResults(sondage)
                          }">
                         
                         <!-- Progress bar (only visible if voted) -->
-                        <div *ngIf="hasVoted()[sondage.id]" 
+                        <div *ngIf="showResults(sondage)" 
                              class="absolute top-0 left-0 bottom-0 bg-brand-green/10 transition-all duration-1000"
                              [style.width.%]="calculatePercentage(option.votes, sondage.participants)">
                         </div>
 
                         <div class="relative z-10 flex items-center justify-between gap-4">
-                            <label class="flex items-center flex-1 gap-4" [class.cursor-pointer]="!hasVoted()[sondage.id]">
+                            <label class="flex items-center flex-1 gap-4" [class.cursor-pointer]="!showResults(sondage)">
                                 <!-- Radio button (only if not voted) -->
-                                <div *ngIf="!hasVoted()[sondage.id]" class="w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0"
+                                <div *ngIf="!showResults(sondage)" class="w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0"
                                      [ngClass]="selectedOptions()[sondage.id] === option.id ? 'border-brand-green' : 'border-gray-300'">
                                     <div *ngIf="selectedOptions()[sondage.id] === option.id" class="w-3 h-3 bg-brand-green rounded-full"></div>
                                 </div>
                                 
-                                <span class="font-bold text-gray-800" [ngClass]="hasVoted()[sondage.id] ? 'text-lg' : 'text-base'">
+                                <span class="font-bold text-gray-800" [ngClass]="showResults(sondage) ? 'text-lg' : 'text-base'">
                                     {{ option.texte }}
                                 </span>
                             </label>
 
                             <!-- Results (only if voted) -->
-                            <div *ngIf="hasVoted()[sondage.id]" class="flex flex-col items-end shrink-0">
+                            <div *ngIf="showResults(sondage)" class="flex flex-col items-end shrink-0">
                                 <span class="font-black text-xl text-brand-dark">{{ calculatePercentage(option.votes, sondage.participants) }}%</span>
                                 <span class="text-xs text-gray-500 font-bold uppercase">{{ option.votes }} vote(s)</span>
                             </div>
@@ -86,7 +89,7 @@
                 </div>
                 
                 <!-- Action button -->
-                <button *ngIf="!hasVoted()[sondage.id]" 
+                <button *ngIf="!showResults(sondage)" 
                         (click)="voter(sondage.id)"
                         [disabled]="!selectedOptions()[sondage.id]"
                         class="w-full mt-8 font-black text-sm uppercase tracking-widest py-4 rounded-xl flex items-center justify-center gap-3 transition-all duration-300"
@@ -97,6 +100,9 @@
                 <!-- Thanks message -->
                 <div *ngIf="hasVoted()[sondage.id]" class="mt-8 text-center bg-brand-green/10 text-brand-green font-bold py-3 px-6 rounded-xl flex items-center justify-center gap-2 border border-brand-green/20">
                     <i class="fa-solid fa-circle-check"></i> Merci pour votre participation à ce sondage !
+                </div>
+                <div *ngIf="isClosed(sondage) && !hasVoted()[sondage.id]" class="mt-8 text-center bg-gray-50 text-gray-600 font-bold py-3 px-6 rounded-xl flex items-center justify-center gap-2 border border-gray-200">
+                    <i class="fa-solid fa-lock"></i> Les votes sont terminés : voici les résultats.
                 </div>
             </div>
         </div>

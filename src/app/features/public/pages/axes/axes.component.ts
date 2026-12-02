@@ -80,7 +80,8 @@ export class AxesComponent implements OnInit, OnDestroy {
     ).subscribe({
       next: (res: any) => {
         if (res.success && res.data && res.data.length > 0) {
-          const publishedPoles = res.data.filter((p: any) => p.statut === 'PUBLIE');
+          // Le serveur ne renvoie que les statuts choisis par l'admin (par défaut : Publié)
+          const publishedPoles = res.data;
           if (publishedPoles.length > 0) {
             this.poles = publishedPoles.map((p: any, i: number) => ({
               id: p.id,

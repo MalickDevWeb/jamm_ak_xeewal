@@ -26,11 +26,13 @@ import { environment } from '../../../../../environments/environment';
 
 import { CategoryPickerComponent } from '../../../../shared/components/category-picker/category-picker.component';
 
+import { PublicVisibilityComponent } from '../../../../shared/components/public-visibility/public-visibility.component';
+
 @Component({
   selector: 'app-admin-activites',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, ConfirmDialogComponent, BulkActionsBarComponent, CategoryPickerComponent],
+  imports: [CommonModule, FormsModule, ConfirmDialogComponent, BulkActionsBarComponent, CategoryPickerComponent, PublicVisibilityComponent],
   template: `
     <div class="animate-fade-in-up max-w-[1600px] mx-auto">
       <!-- Header -->
@@ -123,6 +125,9 @@ import { CategoryPickerComponent } from '../../../../shared/components/category-
       </div>
 
       <!-- Select All Bar -->
+      <!-- Visibilité sur le site public (même principe que l'Agenda) -->
+      <app-public-visibility module="activites" [items]="activites()" [canEdit]="rbac.hasPermission('activities.update')"></app-public-visibility>
+
       <div *ngIf="!isLoading() && activites().length > 0" class="mb-4 flex items-center gap-3 bg-white p-4 rounded-2xl border border-gray-100">
         <input type="checkbox" [checked]="selectedIds.size === activites().length && activites().length > 0" (change)="toggleAllSelection()" class="w-4 h-4 cursor-pointer accent-[#008d36]">
         <span class="text-sm font-semibold text-gray-600">Sélectionner tout ({{ activites().length }})</span>

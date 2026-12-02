@@ -6,11 +6,13 @@ import { AdminDataService } from '../../../../core/services/admin-data.service';
 import { RbacService } from '../../../../core/services/rbac.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 
+import { PublicVisibilityComponent } from '../../../../shared/components/public-visibility/public-visibility.component';
+
 @Component({
   selector: 'app-admin-poles',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, ConfirmDialogComponent],
+  imports: [CommonModule, FormsModule, ConfirmDialogComponent, PublicVisibilityComponent],
   template: `
     <div class="animate-fade-in-up max-w-[1200px] mx-auto">
       <!-- Header -->
@@ -33,6 +35,9 @@ import { ConfirmDialogComponent } from '../../../../shared/components/confirm-di
           </button>
         </div>
       </div>
+
+      <!-- Visibilité sur le site public (même principe que l'Agenda) -->
+      <app-public-visibility module="poles" [items]="poles()" [canEdit]="rbac.hasPermission('poles.update')"></app-public-visibility>
 
       <div *ngIf="isLoading()" class="flex items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-sm">
         <div class="text-center">
