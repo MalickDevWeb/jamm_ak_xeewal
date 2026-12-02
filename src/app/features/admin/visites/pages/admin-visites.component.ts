@@ -19,6 +19,7 @@ import { AlertPopupComponent } from '../../../../shared/components/alert-popup/a
 import { environment } from '../../../../../environments/environment';
 import { BackgroundSaveService, BackgroundJob } from '../../../../core/services/background-save.service';
 
+import { mediaCover, mediaPreviewVideo } from '../../../../shared/utils/media-thumbnail';
 @Component({
   selector: 'app-admin-visites',
   standalone: true,
@@ -85,17 +86,30 @@ import { BackgroundSaveService, BackgroundJob } from '../../../../core/services/
             class="relative h-56 bg-gradient-to-br from-gray-100 to-gray-200 overflow-hidden"
           >
             <img
-              *ngIf="v.typeMedia === 'PHOTOS' && getFirstMedia(v)"
-              [src]="getFirstMedia(v)"
+              *ngIf="v.typeMedia !== 'VIDEOS' && cover(v)"
+              [src]="cover(v)"
+              alt=""
+              loading="lazy"
               class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
             />
 
             <div *ngIf="v.typeMedia === 'VIDEOS' && getFirstMedia(v)" class="relative w-full h-full">
               <img
-                *ngIf="!v._videoPlaying"
-                [src]="getFirstMedia(v) + '?thumbnail=true'"
-                class="w-full h-full object-cover"
+                *ngIf="!v._videoPlaying && cover(v)"
+                [src]="cover(v)"
+                alt=""
+                loading="lazy"
               />
+              <!-- Sans photo : une image de la vidéo, affichée par le navigateur -->
+              <video
+                *ngIf="!v._videoPlaying && !cover(v) && previewVideo(v)"
+                [src]="previewVideo(v)"
+                muted
+                playsinline
+                preload="metadata"
+                aria-hidden="true"
+                class="w-full h-full object-cover pointer-events-none"
+              ></video>
               <button
                 *ngIf="!v._videoPlaying"
                 (click)="playVideo(v)"
@@ -551,6 +565,15 @@ export class AdminVisitesComponent implements OnInit, OnDestroy {
 
   refreshData() {
     this.loadVisites();
+  }
+
+  /** Vignette : 1re photo, sinon image tirée de la 1re vidéo (avant : la vidéo elle-même, pas une image). */
+  cover(v: any): string | null {
+    return mediaCover(v?.mediaUrl);
+  }
+
+  previewVideo(v: any): string | null {
+    return mediaPreviewVideo(v?.mediaUrl);
   }
 
   getFirstMedia(v: any): string | null {

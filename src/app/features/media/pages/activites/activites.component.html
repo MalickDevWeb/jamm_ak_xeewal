@@ -140,7 +140,10 @@
                   CARTE : toujours une image statique (thumbnail) pour ne pas charger
                   la vidéo entière. La vidéo se charge uniquement dans le lightbox.
                 -->
-                <img [src]="getCardThumbnail(activite)"
+                <!-- Sans photo : une image de la vidéo, affichée par le navigateur (comme YouTube) -->
+                <video *ngIf="previewVideo(activite)" [src]="previewVideo(activite)" muted playsinline preload="metadata" aria-hidden="true" tabindex="-1"
+                       class="absolute inset-0 w-full h-full object-cover pointer-events-none"></video>
+                <img *ngIf="!previewVideo(activite)" [src]="getCardThumbnail(activite)"
                      (error)="onImageError(activite.id)"
                      [alt]="activite.titre"
                      loading="lazy"

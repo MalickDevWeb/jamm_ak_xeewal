@@ -11,6 +11,8 @@ registerLocaleData(localeFr, 'fr');
 
 type EventStatus = 'EN_COURS' | 'A_VENIR' | 'TERMINE' | 'ANNULE';
 
+import { mediaPreviewVideo } from '../../../../shared/utils/media-thumbnail';
+
 @Component({
   selector: 'app-activites',
   standalone: true,
@@ -267,6 +269,11 @@ export class ActivitesComponent implements OnInit {
     }
 
     return firstUrl || defaultImg;
+  }
+
+  /** Activité sans photo : vidéo dont le navigateur affiche une image (Cloudinary refuse d'en produire une). */
+  previewVideo(activite: any): string | null {
+    return mediaPreviewVideo(activite?.mediaUrl);
   }
 
   onImageError(activiteId: string) {

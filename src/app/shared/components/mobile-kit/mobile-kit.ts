@@ -173,8 +173,13 @@ export class MobileChipComponent {
       [ngClass]="selected ? 'border-[#008d36] ring-1 ring-[#008d36]' : 'border-gray-100'">
       <div class="w-14 h-14 rounded-full text-white text-2xl font-black flex items-center justify-center shrink-0 relative overflow-hidden"
         [ngClass]="avatarClass || 'bg-gradient-to-br from-[#0b7a35] to-[#008d36]'">
-        <img *ngIf="image" [src]="image" alt="" class="absolute inset-0 w-full h-full object-cover">
-        <ng-container *ngIf="!image">
+        <img *ngIf="image && !imageFailed" [src]="image" alt="" loading="lazy" (error)="imageFailed = true" class="absolute inset-0 w-full h-full object-cover">
+        <!-- Pas de photo : une image de la vidéo, affichée par le navigateur (comme YouTube) -->
+        <ng-container *ngIf="(!image || imageFailed) && video">
+          <video [src]="video" muted playsinline preload="metadata" aria-hidden="true" tabindex="-1" class="absolute inset-0 w-full h-full object-cover pointer-events-none"></video>
+          <span class="absolute inset-0 flex items-center justify-center bg-black/15 pointer-events-none"><i class="fa-solid fa-play text-white text-sm drop-shadow"></i></span>
+        </ng-container>
+        <ng-container *ngIf="(!image || imageFailed) && !video">
           <i *ngIf="icon" class="text-xl" [ngClass]="iconClass"></i>
           <span *ngIf="!icon">{{ initial }}</span>
         </ng-container>
@@ -198,7 +203,13 @@ export class MobileCardComponent {
   /** Icône à la place de la lettre (ex. « fa-solid fa-lightbulb »). */
   @Input() icon = '';
   /** Image à la place de la lettre (photo, affiche…). */
-  @Input() image: string | null = null;
+  @Input() set image(v: string | null) { this._image = v; this.imageFailed = false; }
+  get image(): string | null { return this._image; }
+  private _image: string | null = null;
+  /** Image introuvable : on retombe sur la vidéo ou l'icône (au lieu d'une image cassée). */
+  imageFailed = false;
+  /** Vidéo dont une image sert d'aperçu quand il n'y a pas de photo. */
+  @Input() video: string | null = null;
   /** Classes de fond de la pastille (par défaut : dégradé vert). */
   @Input() avatarClass = '';
   @Input() badge = '';
