@@ -4,19 +4,30 @@ import { FormsModule } from '@angular/forms';
 import { AlertPopupComponent, AlertType } from '../../../../shared/components/alert-popup/alert-popup.component';
 import { GroupService, GroupItem } from '../../../../core/services/group.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-notifications',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, AlertPopupComponent],
+  imports: [CommonModule, FormsModule, AlertPopupComponent, ...MOBILE_KIT],
   template: `
 <div class="animate-fade-in-up max-w-[1200px] mx-auto pb-12">
   <!-- Alert -->
   <app-alert-popup [visible]="showAlert" [type]="alertType" [message]="alertMessage" (close)="showAlert = false"></app-alert-popup>
 
-  <!-- Header -->
-  <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+  <!-- ===== Téléphone : présentation de la page Adhérents ===== -->
+  <app-m-hero icon="fa-bell" title="Notifications" subtitle="Messages ciblés aux groupes (Quartiers, Commissions)" [loading]="isLoadingHistory || isLoadingGroups" (refresh)="refreshAll()"></app-m-hero>
+  <div class="m-stats">
+    <app-m-stat icon="fa-solid fa-paper-plane" [value]="notificationsHistory.length" label="Envois au total"></app-m-stat>
+    <app-m-stat icon="fa-solid fa-check" tone="blue" [value]="historyStats.sent" label="Envoyées"></app-m-stat>
+    <app-m-stat icon="fa-solid fa-calendar-check" tone="violet" [value]="historyStats.scheduled" label="Programmées"></app-m-stat>
+    <app-m-stat icon="fa-solid fa-triangle-exclamation" tone="red" [value]="historyStats.failed" label="Échecs"></app-m-stat>
+    <app-m-stat icon="fa-solid fa-users" tone="amber" [value]="groups.length" label="Groupes disponibles" [extra]="selectedGroupIds.size + ' sélectionné(s)'" [wide]="true"></app-m-stat>
+  </div>
+
+  <!-- Header (tablette et ordinateur) -->
+  <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
     <div class="flex items-center gap-4">
       <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
         <i class="fa-solid fa-bell text-[#008d36] text-2xl"></i>
@@ -162,8 +173,55 @@ import { NotificationService } from '../../../../core/services/notification.serv
 
   </div>
 
-  <!-- DASHBOARD HISTORIQUE -->
-  <div class="mt-6 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+  <!-- ===== Téléphone : historique des envois ===== -->
+  <div class="md:hidden mt-6">
+    <h3 class="text-lg font-black text-gray-900 flex items-center gap-2 mb-3 px-1">
+      <i class="fa-solid fa-clock-rotate-left text-[#008d36]"></i> Historique des envois
+    </h3>
+    <app-m-search [(value)]="searchTerm" placeholder="Rechercher une notification..."></app-m-search>
+    <div class="m-chips chip-scroller">
+      <app-m-chip [primary]="true" icon="fa-solid fa-table-cells-large" label="Tous" allLabel="Tous les statuts" [options]="statutOptions" [(value)]="filterStatut"></app-m-chip>
+      <button *ngIf="searchTerm || filterStatut" (click)="resetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+        <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+      </button>
+    </div>
+    <div *ngIf="isLoadingHistory && notificationsHistory.length === 0" class="m-empty"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>Chargement...</div>
+    <div class="m-list">
+      <app-m-card *ngFor="let notif of filteredHistory" [title]="notif.title" icon="fa-solid fa-bell"
+        [badge]="statusLabel(notif.status)" [badgeClass]="statusClass(notif.status)" (tap)="openSheet(notif)">
+        <p><i class="fa-regular fa-calendar"></i><span>{{ notif.createdAt | date:'dd MMM yyyy à HH:mm' }}</span></p>
+        <p *ngIf="notif.message"><i class="fa-solid fa-message"></i><span class="line-clamp-1 break-words">{{ notif.message }}</span></p>
+        <p *ngIf="notif.scheduledAt"><i class="fa-solid fa-calendar-check"></i><span>Programmée le {{ notif.scheduledAt | date:'dd/MM/yyyy à HH:mm' }}</span></p>
+      </app-m-card>
+      <div *ngIf="notificationsHistory.length === 0 && !isLoadingHistory" class="m-empty">
+        <p class="font-bold text-gray-900 mb-1">Aucun historique</p>
+        Les notifications envoyées apparaîtront ici.
+      </div>
+      <div *ngIf="notificationsHistory.length > 0 && filteredHistory.length === 0" class="m-empty">Aucune notification ne correspond à ces filtres</div>
+    </div>
+  </div>
+
+  <!-- Fiche de détail : téléphone -->
+  <app-m-sheet [open]="!!sheet" [label]="'Détails de ' + (sheet?.title || '')" (closed)="closeSheet()">
+    <ng-container *ngIf="sheet">
+      <div class="m-sheet-head">
+        <div class="m-sheet-avatar"><i class="fa-solid fa-bell"></i></div>
+        <p class="m-sheet-title flex-1 min-w-0">{{ sheet.title }}</p>
+        <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="statusClass(sheet.status)">{{ statusLabel(sheet.status) }}</span>
+      </div>
+      <div class="m-sheet-info">
+        <p *ngIf="sheet.message" class="text-gray-700 whitespace-pre-line">{{ sheet.message }}</p>
+        <p><i class="fa-regular fa-calendar"></i>Créée le {{ sheet.createdAt | date:'dd/MM/yyyy à HH:mm' }}</p>
+        <p *ngIf="sheet.scheduledAt"><i class="fa-solid fa-calendar-check"></i>Programmée le {{ sheet.scheduledAt | date:'dd/MM/yyyy à HH:mm' }}</p>
+        <p *ngIf="sheet.sentAt"><i class="fa-solid fa-paper-plane"></i>Envoyée le {{ sheet.sentAt | date:'dd/MM/yyyy à HH:mm' }}</p>
+        <p *ngIf="sheet.completedAt"><i class="fa-solid fa-check"></i>Terminée le {{ sheet.completedAt | date:'dd/MM/yyyy à HH:mm' }}</p>
+        <p><i class="fa-solid fa-circle-info"></i>Statut : {{ sheet.status }}</p>
+      </div>
+    </ng-container>
+  </app-m-sheet>
+
+  <!-- DASHBOARD HISTORIQUE (tablette et ordinateur) -->
+  <div class="hidden md:block mt-6 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
     <div class="p-4 sm:p-6 border-b border-gray-100 flex items-center justify-between gap-3 bg-gray-50/50">
       <h3 class="text-base sm:text-lg font-black text-gray-800 flex items-center gap-2 min-w-0">
         <i class="fa-solid fa-clock-rotate-left text-[#008d36]"></i> Historique des envois
@@ -171,43 +229,6 @@ import { NotificationService } from '../../../../core/services/notification.serv
       <button (click)="loadNotifications()" class="w-10 h-10 shrink-0 rounded-xl bg-white border border-gray-200 text-gray-500 hover:text-[#008d36] hover:border-[#008d36] transition-colors flex items-center justify-center">
         <i class="fa-solid fa-rotate-right" [class.fa-spin]="isLoadingHistory"></i>
       </button>
-    </div>
-
-    <!-- Mobile : cartes -->
-    <div class="md:hidden divide-y divide-gray-50">
-      <div *ngFor="let notif of notificationsHistory" class="p-4">
-        <div class="flex items-start justify-between gap-3 mb-1.5">
-          <div class="flex flex-col min-w-0">
-            <span class="text-[13px] font-bold text-gray-700">{{ notif.createdAt | date:'dd MMM yyyy' }}</span>
-            <span class="text-[11px] text-gray-400 font-medium">{{ notif.createdAt | date:'HH:mm' }}</span>
-          </div>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black tracking-wide shrink-0"
-            [ngClass]="{
-              'bg-amber-100 text-amber-700': notif.status === 'PENDING' || notif.status === 'PROCESSING',
-              'bg-blue-100 text-blue-700': notif.status === 'SCHEDULED',
-              'bg-[#008d36]/10 text-[#008d36]': notif.status === 'SENT',
-              'bg-red-100 text-red-700': notif.status === 'FAILED'
-            }">
-            <i class="fa-solid text-[9px]"
-              [ngClass]="{
-                'fa-circle-notch fa-spin': notif.status === 'PROCESSING',
-                'fa-clock': notif.status === 'PENDING' || notif.status === 'SCHEDULED',
-                'fa-check': notif.status === 'SENT',
-                'fa-triangle-exclamation': notif.status === 'FAILED'
-              }"></i>
-            {{ notif.status }}
-          </span>
-        </div>
-        <p class="text-sm font-bold text-gray-800 break-words">{{ notif.title }}</p>
-        <p class="text-xs text-gray-500 line-clamp-2 break-words">{{ notif.message }}</p>
-      </div>
-      <div *ngIf="notificationsHistory.length === 0 && !isLoadingHistory" class="py-12 px-4 text-center">
-        <div class="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4">
-          <i class="fa-regular fa-folder-open text-gray-300 text-2xl"></i>
-        </div>
-        <h4 class="text-gray-900 font-bold mb-1">Aucun historique</h4>
-        <p class="text-sm text-gray-400">Les notifications envoyées apparaîtront ici.</p>
-      </div>
     </div>
 
     <!-- Desktop : tableau -->
@@ -380,6 +401,54 @@ export class AdminNotificationsComponent implements OnInit {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  // === Téléphone : recherche, filtre, statistiques, fiche de détail ===
+  searchTerm = '';
+  filterStatut = '';
+  sheet: any = null;
+  readonly statutOptions = [
+    { value: 'PENDING', label: 'En attente' },
+    { value: 'PROCESSING', label: 'En cours' },
+    { value: 'SCHEDULED', label: 'Programmée' },
+    { value: 'SENT', label: 'Envoyée' },
+    { value: 'FAILED', label: 'Échec' },
+  ];
+
+  statusLabel(s: string): string {
+    return this.statutOptions.find(o => o.value === s)?.label || s || '—';
+  }
+
+  statusClass(s: string): string {
+    const map: Record<string, string> = {
+      PENDING: 'bg-amber-100 text-amber-700',
+      PROCESSING: 'bg-amber-100 text-amber-700',
+      SCHEDULED: 'bg-blue-100 text-blue-700',
+      SENT: 'bg-[#008d36]/10 text-[#008d36]',
+      FAILED: 'bg-red-100 text-red-700',
+    };
+    return map[s] || 'bg-gray-100 text-gray-600';
+  }
+
+  get historyStats() {
+    const count = (st: string) => this.notificationsHistory.filter(n => n.status === st).length;
+    return { sent: count('SENT'), scheduled: count('SCHEDULED'), failed: count('FAILED') };
+  }
+
+  get filteredHistory(): any[] {
+    const q = this.searchTerm.trim().toLowerCase();
+    return this.notificationsHistory.filter(n =>
+      (!this.filterStatut || n.status === this.filterStatut) &&
+      (!q || [n.title, n.message].some(v => String(v || '').toLowerCase().includes(q))));
+  }
+
+  resetFilters() { this.searchTerm = ''; this.filterStatut = ''; this.cdr.markForCheck(); }
+  openSheet(n: any) { this.sheet = n; this.cdr.markForCheck(); }
+  closeSheet() { this.sheet = null; this.cdr.markForCheck(); }
+
+  refreshAll() {
+    this.loadGroups();
+    this.loadNotifications();
   }
 
   showAlertPopup(type: AlertType, message: string) {

@@ -2,15 +2,60 @@ import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@
 import { CommonModule } from '@angular/common';
 import { FinanceManualPaymentsService, ManualPayment } from '../../../../core/services/finance-manual-payments.service';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-finance-manual-payments',
   standalone: true,
-  imports: [CommonModule, HasPermissionDirective],
+  imports: [CommonModule, HasPermissionDirective, ...MOBILE_KIT],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="animate-fade-in-up">
-      <div class="flex items-center justify-between mb-8 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm gap-4">
+      <!-- ===== Téléphone : présentation de la page Adhérents ===== -->
+      <app-m-hero icon="fa-hand-holding-dollar" title="Paiements manuels" subtitle="Confirmation de la réception physique des fonds (espèces)" [loading]="isLoading" (refresh)="loadPayments()"></app-m-hero>
+      <div class="m-stats">
+        <app-m-stat icon="fa-solid fa-hourglass-half" tone="amber" [value]="payments.length" label="En attente"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-users" tone="blue" [value]="memberCount" label="Membres concernés"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-coins" tone="green" [value]="formatCurrency(totalAmount)" label="Montant à confirmer" [wide]="true"></app-m-stat>
+      </div>
+      <app-m-search [(value)]="searchTerm" placeholder="Rechercher un membre..."></app-m-search>
+
+      <!-- Liste en cartes : téléphone -->
+      <div class="m-list mb-8">
+        <div *ngIf="isLoading" class="m-empty"><i class="fa-solid fa-circle-notch fa-spin text-[#008d36]"></i> Chargement...</div>
+        <ng-container *ngIf="!isLoading">
+          <app-m-card *ngFor="let p of filteredPayments" [title]="memberName(p)" icon="fa-solid fa-hand-holding-dollar"
+            avatarClass="bg-gradient-to-br from-yellow-500 to-amber-600" badge="En attente" badgeClass="bg-yellow-100 text-yellow-700" (tap)="openSheet(p)">
+            <p><i class="fa-solid fa-coins"></i><span class="font-bold text-gray-700">{{ formatCurrency(p.amount) }}</span></p>
+            <p *ngIf="typeLabel(p)"><i class="fa-solid fa-tag"></i><span>{{ typeLabel(p) }}</span></p>
+            <p><i class="fa-regular fa-calendar"></i><span>{{ formatDate(p.createdAt) }}</span></p>
+          </app-m-card>
+          <div *ngIf="filteredPayments.length === 0" class="m-empty">Aucun paiement manuel en attente de confirmation.</div>
+        </ng-container>
+      </div>
+
+      <!-- Fiche d'actions : téléphone -->
+      <app-m-sheet [open]="!!sheet" [label]="'Actions pour ' + (sheet ? memberName(sheet) : '')" (closed)="closeSheet()">
+        <ng-container *ngIf="sheet">
+          <div class="m-sheet-head">
+            <div class="m-sheet-avatar !from-yellow-500 !to-amber-600"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+            <p class="m-sheet-title flex-1 min-w-0">{{ memberName(sheet) }}</p>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 bg-yellow-100 text-yellow-700">En attente</span>
+          </div>
+          <div class="m-sheet-info">
+            <p><i class="fa-solid fa-coins"></i>Montant : {{ formatCurrency(sheet.amount) }}</p>
+            <p *ngIf="typeLabel(sheet)"><i class="fa-solid fa-tag"></i>{{ typeLabel(sheet) }}</p>
+            <p><i class="fa-regular fa-calendar"></i>{{ formatDate(sheet.createdAt) }}</p>
+          </div>
+          <div class="m-actions">
+            <button *appHasPermission="'finance.payments.write'" (click)="sheetAction('confirm')" class="m-btn-primary"><i class="fa-solid fa-check"></i> Confirmer la réception</button>
+            <button *appHasPermission="'finance.payments.write'" (click)="sheetAction('reject')" class="m-btn-danger"><i class="fa-solid fa-xmark"></i> Rejeter</button>
+          </div>
+        </ng-container>
+      </app-m-sheet>
+
+      <!-- Header (tablette et ordinateur) -->
+      <div class="hidden md:flex items-center justify-between mb-8 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm gap-4">
         <div class="flex items-center gap-4">
           <div class="w-14 h-14 rounded-2xl bg-yellow-50 flex items-center justify-center shrink-0">
             <i class="fa-solid fa-hand-holding-dollar text-yellow-600 text-2xl"></i>
@@ -22,7 +67,7 @@ import { HasPermissionDirective } from '../../../../shared/directives/has-permis
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div class="hidden md:block bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         <div *ngIf="isLoading" class="p-10 flex justify-center">
           <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-[#022c16]"></div>
         </div>
@@ -125,6 +170,35 @@ export class AdminFinanceManualPaymentsComponent implements OnInit {
         error: (err) => alert("Erreur: " + err.message)
       });
     }
+  }
+
+  // === Téléphone : recherche, statistiques, fiche d'actions ===
+  searchTerm = '';
+  sheet: ManualPayment | null = null;
+
+  memberName(p: ManualPayment): string {
+    const a = p.contributionPayments?.[0]?.contribution?.Adherent;
+    return a ? `${a.prenom || ''} ${a.nom || ''}`.trim() || 'N/A' : 'N/A';
+  }
+  typeLabel(p: ManualPayment): string {
+    const c = p.contributionPayments?.[0]?.contribution;
+    return c ? `Cotisation (Année ${c.year})` : '';
+  }
+  get filteredPayments(): ManualPayment[] {
+    const q = this.searchTerm.trim().toLowerCase();
+    if (!q) return this.payments;
+    return this.payments.filter((p) => [this.memberName(p), this.typeLabel(p)].some((v) => v.toLowerCase().includes(q)));
+  }
+  get totalAmount(): number { return this.payments.reduce((n, p) => n + (Number(p.amount) || 0), 0); }
+  get memberCount(): number { return new Set(this.payments.map((p) => this.memberName(p)).filter((n) => n !== 'N/A')).size; }
+
+  openSheet(p: ManualPayment) { this.sheet = p; this.cdr.markForCheck(); }
+  closeSheet() { this.sheet = null; this.cdr.markForCheck(); }
+  sheetAction(type: 'confirm' | 'reject') {
+    const p = this.sheet;
+    this.closeSheet();
+    if (!p) return;
+    if (type === 'confirm') this.confirm(p); else this.reject(p);
   }
 
   formatCurrency(value: number): string {

@@ -9,12 +9,13 @@ import { FormsModule } from '@angular/forms';
 import { AdminDataService } from '../../../../core/services/admin-data.service';
 import { RbacService } from '../../../../core/services/rbac.service';
 import { BackgroundSaveService, BackgroundJob } from '../../../../core/services/background-save.service';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-comptes-rendus',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, AlertPopupComponent, ConfirmDialogComponent, BulkActionsBarComponent],
+  imports: [CommonModule, FormsModule, AlertPopupComponent, ConfirmDialogComponent, BulkActionsBarComponent, ...MOBILE_KIT],
   styles: [`
     ::ng-deep #cr-editor { font-size: 15px; line-height: 1.6; color: #1f2937; }
     ::ng-deep #cr-editor h1 { font-size: 2em !important; font-weight: 800 !important; margin-top: 1em; margin-bottom: 0.5em; line-height: 1.2; display: block; }
@@ -61,8 +62,31 @@ import { BackgroundSaveService, BackgroundJob } from '../../../../core/services/
       (clear)="clearSelection()">
     </app-bulk-actions-bar>
 
-<!-- Header -->
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+    <!-- ===== Téléphone : présentation de la page Adhérents ===== -->
+    <app-m-hero icon="fa-file-contract" title="Comptes-Rendus" [subtitle]="total + ' rapports et synthèses disponibles'" [loading]="isLoading" (refresh)="refreshMobile()"></app-m-hero>
+    <div class="m-stats">
+      <app-m-stat icon="fa-solid fa-file-contract" [value]="total" label="Total rapports"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-circle-check" tone="teal" [value]="mStats.publies" label="Publiés"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-lock" tone="violet" [value]="mStats.internes" label="Internes"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-pen" tone="gray" [value]="mStats.brouillons" label="Brouillons"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-paperclip" tone="blue" [value]="mStats.pieces" label="Pièces jointes" [extra]="mStats.ceMois + ' ce mois-ci'" [wide]="true"></app-m-stat>
+    </div>
+    <button *ngIf="rbac.hasPermission('comptes_rendus.create')" (click)="action('Rédiger')" class="m-cta"><i class="fa-solid fa-pen-nib"></i> Rédiger</button>
+    <div *ngIf="rbac.hasPermission('comptes_rendus.export')" class="md:hidden mb-3">
+      <button (click)="exportExcel()" class="m-btn-soft"><i class="fa-solid fa-file-excel"></i> Exporter en Excel</button>
+    </div>
+    <app-m-search [(value)]="mSearch" placeholder="Rechercher un compte-rendu..."></app-m-search>
+    <div class="m-chips chip-scroller">
+      <app-m-chip [primary]="true" icon="fa-solid fa-table-cells-large" label="Tous" allLabel="Tous les statuts" [options]="mStatutOptions" [(value)]="mFilterStatut"></app-m-chip>
+      <app-m-chip icon="fa-solid fa-bullseye" label="Audience" allLabel="Toutes les audiences" [options]="mVisibiliteOptions" [(value)]="mFilterVisibilite"></app-m-chip>
+      <app-m-chip icon="fa-solid fa-user-pen" label="Auteur" allLabel="Tous les auteurs" [options]="mAuteurOptions" [(value)]="mFilterAuteur"></app-m-chip>
+      <button *ngIf="mSearch || mFilterStatut || mFilterVisibilite || mFilterAuteur" (click)="mResetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+        <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+      </button>
+    </div>
+
+    <!-- Header (tablette et ordinateur) -->
+    <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
       <div class="flex items-center gap-4">
         <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
           <i class="fa-solid fa-file-contract text-[#008d36] text-2xl"></i>
@@ -104,7 +128,46 @@ import { BackgroundSaveService, BackgroundJob } from '../../../../core/services/
       <span class="text-sm font-semibold text-gray-600">Sélectionner tout ({{ comptesRendus.length }})</span>
     </div>
 
-    <div *ngIf="!isLoading && comptesRendus.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+    <!-- Liste en cartes : téléphone -->
+    <div *ngIf="!isLoading && comptesRendus.length > 0" class="m-list mb-8">
+      <app-m-card *ngFor="let cr of mFilteredComptesRendus; trackBy: trackById" [title]="cr.titre" [image]="mCover(cr)" icon="fa-regular fa-file-lines"
+        [badge]="mStatutLabel(cr.statut)" [badgeClass]="getStatutClass(cr.statut)" [selected]="isSelected(cr.id)" (tap)="openSheet(cr)">
+        <p *ngIf="cr.lieu"><i class="fa-solid fa-location-dot"></i><span>{{ cr.lieu }}</span></p>
+        <p><i class="fa-solid fa-user-pen"></i><span>{{ cr.auteur || 'N/A' }}</span></p>
+        <p><i class="fa-regular fa-calendar"></i><span>{{ (cr.date || cr.createdAt) | date:'dd/MM/yyyy' }}</span></p>
+        <p *ngIf="cr.attachments?.length"><i class="fa-solid fa-paperclip"></i><span>{{ cr.attachments.length }} pièce(s) jointe(s)</span></p>
+      </app-m-card>
+      <div *ngIf="mFilteredComptesRendus.length === 0" class="m-empty">Aucun compte-rendu ne correspond à ces filtres</div>
+    </div>
+
+    <!-- Fiche d'actions : téléphone -->
+    <app-m-sheet [open]="!!sheet" [label]="'Actions pour ' + (sheet?.titre || '')" (closed)="closeSheet()">
+      <ng-container *ngIf="sheet">
+        <div class="m-sheet-head">
+          <div class="m-sheet-avatar"><i class="fa-regular fa-file-lines"></i></div>
+          <p class="m-sheet-title flex-1 min-w-0">{{ sheet.titre }}</p>
+          <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="getStatutClass(sheet.statut)">{{ mStatutLabel(sheet.statut) }}</span>
+        </div>
+        <div class="m-sheet-info">
+          <p *ngIf="mExcerpt(sheet)" class="text-gray-700">{{ mExcerpt(sheet) }}</p>
+          <p *ngIf="sheet.lieu"><i class="fa-solid fa-location-dot"></i>{{ sheet.lieu }}</p>
+          <p><i class="fa-solid fa-user-pen"></i>{{ sheet.auteur || 'N/A' }}</p>
+          <p><i class="fa-regular fa-calendar"></i>{{ (sheet.date || sheet.createdAt) | date:'dd/MM/yyyy' }}</p>
+          <p><i class="fa-solid fa-bullseye"></i>{{ mVisibiliteLabel(sheet) }}</p>
+          <p *ngFor="let a of sheet.attachments || []"><i class="fa-solid fa-paperclip"></i>{{ a.name }}</p>
+        </div>
+        <div class="m-actions">
+          <button *ngIf="rbac.hasPermission('comptes_rendus.export')" (click)="sheetAction('pdf')" class="m-btn-primary"><i class="fa-solid fa-file-pdf"></i> Exporter en PDF</button>
+          <div class="m-actions-2">
+            <button (click)="sheetAction('select')" class="m-btn-gray"><i class="fa-regular fa-square-check text-sm"></i> {{ isSelected(sheet.id) ? 'Désélectionner' : 'Sélectionner' }}</button>
+            <button *ngIf="rbac.hasPermission('comptes_rendus.delete')" (click)="sheetAction('delete')" class="m-btn-danger"><i class="fa-solid fa-trash text-sm"></i> Supprimer</button>
+          </div>
+        </div>
+      </ng-container>
+    </app-m-sheet>
+
+    <!-- Grille : tablette et ordinateur -->
+    <div *ngIf="!isLoading && comptesRendus.length > 0" class="hidden md:grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
       <div *ngFor="let cr of comptesRendus; trackBy: trackById" class="relative bg-white rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.04)] border border-gray-100 p-5 group hover:shadow-lg transition-all relative overflow-hidden flex flex-col"
            [class.bg-red-50]="isSelected(cr.id)"
            [class.ring-2]="isSelected(cr.id)"
@@ -522,6 +585,108 @@ export class AdminComptesRendusComponent implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  // === Téléphone : actualiser, recherche, filtres, statistiques, fiche d'actions ===
+  mSearch = '';
+  mFilterStatut = '';
+  mFilterVisibilite = '';
+  mFilterAuteur = '';
+  sheet: any = null;
+  readonly mStatutOptions = [
+    { value: 'PUBLIE', label: 'Publié' },
+    { value: 'INTERNE', label: 'Interne' },
+    { value: 'BROUILLON', label: 'Brouillon' },
+  ];
+  readonly mVisibiliteOptions = [
+    { value: 'PUBLIC', label: 'Public (tout le monde)' },
+    { value: 'GROUPES', label: 'Certains rôles' },
+    { value: 'PERSONNES', label: 'Personnes spécifiques' },
+  ];
+  private mCoverCache = new WeakMap<object, string | null>();
+  private mExcerptCache = new WeakMap<object, string>();
+
+  /** Actualiser (téléphone) : vide le cache avant de recharger. */
+  refreshMobile() {
+    this.adminData.invalidate('comptes-rendus');
+    this.isLoading = true;
+    this.cdr.markForCheck();
+    this.refreshData();
+  }
+
+  mStatutLabel(s: string): string {
+    return this.mStatutOptions.find((o) => o.value === s)?.label || s || '—';
+  }
+
+  mVisibiliteLabel(cr: any): string {
+    const v = cr.visibilite || 'PUBLIC';
+    if (v === 'GROUPES') return 'Seulement certains rôles' + (cr.groupesCibles?.length ? ' : ' + cr.groupesCibles.join(', ') : '');
+    if (v === 'PERSONNES') return 'Personnes spécifiques' + (cr.personnesCibles?.length ? ' : ' + cr.personnesCibles.join(', ') : '');
+    return 'Public (tout le monde)';
+  }
+
+  get mAuteurOptions() {
+    const list = Array.from(new Set((this.comptesRendus || []).map((cr: any) => cr.auteur).filter(Boolean))).sort();
+    return list.map((a) => ({ value: a, label: a }));
+  }
+
+  get mFilteredComptesRendus(): any[] {
+    const q = this.mSearch.trim().toLowerCase();
+    return (this.comptesRendus || []).filter((cr: any) =>
+      (!this.mFilterStatut || cr.statut === this.mFilterStatut) &&
+      (!this.mFilterVisibilite || (cr.visibilite || 'PUBLIC') === this.mFilterVisibilite) &&
+      (!this.mFilterAuteur || cr.auteur === this.mFilterAuteur) &&
+      (!q || [cr.titre, cr.lieu, cr.auteur, this.mExcerpt(cr)].some((v) => String(v || '').toLowerCase().includes(q))));
+  }
+
+  get mStats() {
+    const list = this.comptesRendus || [];
+    const count = (st: string) => list.filter((cr: any) => cr.statut === st).length;
+    const now = new Date();
+    return {
+      publies: count('PUBLIE'),
+      internes: count('INTERNE'),
+      brouillons: count('BROUILLON'),
+      pieces: list.reduce((n: number, cr: any) => n + (cr.attachments?.length || 0), 0),
+      ceMois: list.filter((cr: any) => {
+        const d = new Date(cr.date || cr.createdAt);
+        return !isNaN(d.getTime()) && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+      }).length,
+    };
+  }
+
+  /** Image de couverture : première image jointe, sinon première image du contenu. */
+  mCover(cr: any): string | null {
+    if (!cr || typeof cr !== 'object') return null;
+    if (this.mCoverCache.has(cr)) return this.mCoverCache.get(cr)!;
+    const att = (cr.attachments || []).find((a: any) => a?.url && String(a.type || '').startsWith('image/'));
+    const img = att?.url || /<img[^>]+src=["']([^"']+)["']/i.exec(cr.contenu || '')?.[1] || null;
+    this.mCoverCache.set(cr, img);
+    return img;
+  }
+
+  /** Début du texte du rapport (sans mise en forme). */
+  mExcerpt(cr: any): string {
+    if (!cr || typeof cr !== 'object') return '';
+    if (this.mExcerptCache.has(cr)) return this.mExcerptCache.get(cr)!;
+    const text = String(cr.contenu || '').replace(/<img[^>]*>/gi, ' ').replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"')
+      .replace(/\s+/g, ' ').trim();
+    const excerpt = text.length > 300 ? text.slice(0, 300) + '…' : text;
+    this.mExcerptCache.set(cr, excerpt);
+    return excerpt;
+  }
+
+  mResetFilters() { this.mSearch = ''; this.mFilterStatut = ''; this.mFilterVisibilite = ''; this.mFilterAuteur = ''; this.cdr.markForCheck(); }
+  openSheet(cr: any) { this.sheet = cr; this.cdr.markForCheck(); }
+  closeSheet() { this.sheet = null; this.cdr.markForCheck(); }
+  sheetAction(type: 'pdf' | 'select' | 'delete') {
+    const cr = this.sheet;
+    this.closeSheet();
+    if (!cr) return;
+    if (type === 'pdf') this.exportPDF(cr);
+    else if (type === 'select') this.toggleSelection(cr.id);
+    else this.action('Supprimer', cr.id);
   }
 
   trackById(index: number, item: any): string {

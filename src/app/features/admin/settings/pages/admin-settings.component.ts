@@ -6,11 +6,12 @@ import { RbacService } from '../../../../core/services/rbac.service';
 import { AlertPopupComponent, AlertType } from '../../../../shared/components/alert-popup/alert-popup.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { environment } from '../../../../../environments/environment';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, AlertPopupComponent, ConfirmDialogComponent],
+  imports: [CommonModule, FormsModule, AlertPopupComponent, ConfirmDialogComponent, ...MOBILE_KIT],
   providers: [AdminDataService],
   template: `
   <div class="animate-fade-in-up max-w-[1600px] mx-auto">
@@ -33,8 +34,11 @@ import { environment } from '../../../../../environments/environment';
     </app-confirm-dialog>
 
 
-    <!-- Header -->
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+    <!-- ===== Téléphone : bannière ===== -->
+    <app-m-hero icon="fa-gear" title="Paramètres du Site" subtitle="Header, footer, réseaux sociaux, QR code" [loading]="isLoading" (refresh)="loadSettings(true)"></app-m-hero>
+
+    <!-- Header (tablette et ordinateur) -->
+    <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
       <div class="flex items-center gap-4">
         <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
           <i class="fa-solid fa-gear text-[#008d36] text-2xl animate-[spin_4s_linear_infinite]"></i>
@@ -46,17 +50,17 @@ import { environment } from '../../../../../environments/environment';
       </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
       <!-- Formulaire -->
-      <div class="lg:col-span-2 space-y-6">
+      <div class="lg:col-span-2 space-y-6 min-w-0">
 
         <!-- Coordonnées -->
-        <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6 relative overflow-hidden border-l-[6px] border-l-[#008d36]">
+        <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-4 md:p-6 relative overflow-hidden border-l-[6px] border-l-[#008d36]">
           <h3 class="text-base font-bold text-gray-900 mb-1 flex items-center gap-2">
             <div class="w-7 h-7 rounded-lg bg-[#e6f3eb] text-[#008d36] flex items-center justify-center text-xs"><i class="fa-solid fa-phone"></i></div>
             Coordonnées affichées (Header & Footer)
           </h3>
-          <p class="text-[11px] font-medium text-gray-500 mb-5 ml-9">Ces données apparaissent dans la barre d'info en haut du site et dans le footer.</p>
+          <p class="text-[11px] font-medium text-gray-500 mb-5 ml-0 md:ml-9">Ces données apparaissent dans la barre d'info en haut du site et dans le footer.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
               <label class="block text-[13px] font-bold text-gray-700 mb-1.5">
@@ -83,12 +87,12 @@ import { environment } from '../../../../../environments/environment';
         </div>
 
         <!-- Réseaux Sociaux -->
-        <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6 relative overflow-hidden border-l-[6px] border-l-blue-500">
+        <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-4 md:p-6 relative overflow-hidden border-l-[6px] border-l-blue-500">
           <h3 class="text-base font-bold text-gray-900 mb-1 flex items-center gap-2">
             <div class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-xs"><i class="fa-solid fa-share-nodes"></i></div>
             Liens Réseaux Sociaux (Header & Footer)
           </h3>
-          <p class="text-[11px] font-medium text-gray-500 mb-5 ml-9">Activez et configurez les réseaux sociaux qui apparaîtront sur le site public.</p>
+          <p class="text-[11px] font-medium text-gray-500 mb-5 ml-0 md:ml-9">Activez et configurez les réseaux sociaux qui apparaîtront sur le site public.</p>
           
           <div class="space-y-3">
             <div *ngFor="let social of availableSocials; let i = index" class="flex flex-col sm:flex-row sm:items-center gap-3 p-3 bg-gray-50 border border-gray-100 rounded-xl transition-all" [ngClass]="{'opacity-60': !social.active}">
@@ -106,7 +110,7 @@ import { environment } from '../../../../../environments/environment';
               
               <!-- URL Input -->
               <input [(ngModel)]="social.url" [disabled]="!social.active" type="url" [placeholder]="'URL de votre profil ' + social.name"
-                class="flex-1 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all outline-none disabled:bg-gray-100 disabled:text-gray-400">
+                class="flex-1 min-w-0 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all outline-none disabled:bg-gray-100 disabled:text-gray-400">
             </div>
           </div>
         </div>
@@ -114,16 +118,16 @@ import { environment } from '../../../../../environments/environment';
         <!-- ═══════════════════════════════════════════
              QR CODE D'ADHÉSION (NOUVEAU)
         ═══════════════════════════════════════════ -->
-        <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6 relative overflow-hidden border-l-[6px] border-l-amber-500">
+        <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-4 md:p-6 relative overflow-hidden border-l-[6px] border-l-amber-500">
           <!-- Badge "Nouveau" -->
-          <div class="absolute top-4 right-4 bg-amber-50 text-amber-600 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-amber-100">
+          <div class="inline-block mb-3 md:mb-0 md:absolute md:top-4 md:right-4 bg-amber-50 text-amber-600 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-amber-100">
             Page d'accueil
           </div>
           <h3 class="text-base font-bold text-gray-900 mb-1 flex items-center gap-2">
             <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-xs"><i class="fa-solid fa-qrcode"></i></div>
             QR Code d'Adhésion — Page d'Accueil
           </h3>
-          <p class="text-[11px] font-medium text-gray-500 mb-5 ml-9">
+          <p class="text-[11px] font-medium text-gray-500 mb-5 ml-0 md:ml-9">
             Entrez l'URL que le QR code doit pointer. Cela peut être votre <strong>lien WhatsApp</strong>,
             un <strong>Google Form</strong>, ou n'importe quelle URL d'inscription.
             Le QR code sera <strong>régénéré automatiquement</strong> à chaque modification.
@@ -139,7 +143,7 @@ import { environment } from '../../../../../environments/environment';
                      (ngModelChange)="onQrUrlChange()"
                      type="url"
                      placeholder="https://wa.me/221770000000 ou https://forms.google.com/..."
-                     class="flex-1 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:border-[#022c16] focus:ring-1 focus:ring-[#022c16] transition-all outline-none font-mono">
+                     class="flex-1 min-w-0 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:border-[#022c16] focus:ring-1 focus:ring-[#022c16] transition-all outline-none font-mono">
               <!-- Bouton raccourci WhatsApp -->
               <button *ngIf="settings.whatsapp"
                       (click)="useWhatsappAsQr()"
@@ -148,11 +152,11 @@ import { environment } from '../../../../../environments/environment';
                 <i class="fa-brands fa-whatsapp text-xl"></i>
               </button>
             </div>
-            <p class="text-[11px] text-gray-400 font-medium mt-2 flex items-center gap-1.5">
+            <p class="text-[11px] text-gray-400 font-medium mt-2 flex flex-wrap items-center gap-1.5">
               <i class="fa-solid fa-circle-info text-[#008d36]"></i>
-              Exemples : <code class="bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded font-bold">https://wa.me/221XXXXXXXXX</code>,
-              <code class="bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded font-bold">https://forms.gle/xxx</code>,
-              <code class="bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded font-bold">{{ environment.publicUrl }}/adherer</code>
+              Exemples : <code class="bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded font-bold break-all">https://wa.me/221XXXXXXXXX</code>,
+              <code class="bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded font-bold break-all">https://forms.gle/xxx</code>,
+              <code class="bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded font-bold break-all">{{ environment.publicUrl }}/adherer</code>
             </p>
           </div>
 
@@ -186,31 +190,31 @@ import { environment } from '../../../../../environments/environment';
         <!-- ═══════════════════════════════════════════
              DURÉE DES MESSAGES VOCAUX
         ═══════════════════════════════════════════ -->
-        <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6 relative overflow-hidden border-l-[6px] border-l-purple-500">
+        <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-4 md:p-6 relative overflow-hidden border-l-[6px] border-l-purple-500">
           <!-- Badge -->
-          <div class="absolute top-4 right-4 bg-purple-50 text-purple-600 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-purple-100">
+          <div class="inline-block mb-3 md:mb-0 md:absolute md:top-4 md:right-4 bg-purple-50 text-purple-600 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-purple-100">
             Signalements
           </div>
           <h3 class="text-base font-bold text-gray-900 mb-1 flex items-center gap-2">
             <div class="w-7 h-7 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center text-xs"><i class="fa-solid fa-microphone"></i></div>
             Durée Max des Messages Vocaux
           </h3>
-          <p class="text-[11px] font-medium text-gray-500 mb-6 ml-9">
+          <p class="text-[11px] font-medium text-gray-500 mb-6 ml-0 md:ml-9">
             Définissez le nombre de secondes maximum qu'un citoyen peut enregistrer lors d'un signalement vocal.
             Cette limite s'applique en temps réel sur le formulaire public.
           </p>
 
           <!-- Valeur affichée en grand -->
           <div class="flex items-center justify-center mb-6">
-            <div class="bg-gradient-to-br from-purple-50 to-white text-purple-900 rounded-2xl px-10 py-5 text-center shadow-sm border border-purple-100">
+            <div class="bg-gradient-to-br from-purple-50 to-white text-purple-900 rounded-2xl px-6 md:px-10 py-5 text-center shadow-sm border border-purple-100">
               <p class="text-4xl font-black font-mono tracking-widest">{{ vocalMaxFormatted }}</p>
               <p class="text-purple-600 text-xs mt-1 font-bold">{{ settings.vocal_max_seconds }} secondes</p>
             </div>
           </div>
 
           <!-- Slider -->
-          <div class="mb-5 bg-gray-50 p-5 rounded-xl border border-gray-100">
-            <label class="block text-sm font-bold text-gray-700 mb-3 flex items-center justify-between">
+          <div class="mb-5 bg-gray-50 p-4 md:p-5 rounded-xl border border-gray-100">
+            <label class="block text-sm font-bold text-gray-700 mb-3 flex items-center justify-between gap-2">
               <span><i class="fa-solid fa-sliders mr-2 text-purple-500"></i> Glissez pour ajuster</span>
               <span class="font-mono text-purple-700 font-black text-base bg-purple-100 px-3 py-1 rounded-lg">{{ settings.vocal_max_seconds }}s</span>
             </label>
@@ -235,7 +239,7 @@ import { environment } from '../../../../../environments/environment';
 
           <!-- Input numérique direct -->
           <div class="flex items-center gap-3 mb-6">
-            <div class="flex-1">
+            <div class="flex-1 min-w-0">
               <label class="block text-[11px] font-bold text-gray-500 mb-1.5 uppercase tracking-wider">Ou saisissez directement (en secondes)</label>
               <div class="flex items-center bg-white border border-gray-200 rounded-xl overflow-hidden focus-within:border-purple-500 focus-within:ring-1 focus-within:ring-purple-500 transition-all shadow-sm">
                 <button type="button"
@@ -246,7 +250,7 @@ import { environment } from '../../../../../environments/environment';
                   [(ngModel)]="settings.vocal_max_seconds"
                   min="15" max="300"
                   id="vocal-duration-input"
-                  class="flex-1 px-3 py-2.5 text-center font-black text-gray-900 text-base focus:outline-none bg-transparent">
+                  class="flex-1 min-w-0 px-3 py-2.5 text-center font-black text-gray-900 text-base focus:outline-none bg-transparent">
                 <button type="button"
                         (click)="settings.vocal_max_seconds = Math.min(300, +settings.vocal_max_seconds + 5)"
                         class="px-4 py-2.5 bg-gray-50 text-gray-600 font-black hover:bg-gray-100 transition-colors text-lg border-l border-gray-200">+</button>
@@ -257,7 +261,7 @@ import { environment } from '../../../../../environments/environment';
           <!-- Presets rapides -->
           <div>
             <p class="text-[11px] font-bold text-gray-500 mb-2 uppercase tracking-wider">Durées prédéfinies</p>
-            <div class="grid grid-cols-4 gap-3">
+            <div class="grid grid-cols-4 gap-2 md:gap-3">
               <button type="button"
                       *ngFor="let preset of [{label:'30s', val:30},{label:'1 min', val:60},{label:'2 min', val:120},{label:'3 min', val:180}]"
                       (click)="settings.vocal_max_seconds = preset.val"
@@ -280,12 +284,12 @@ import { environment } from '../../../../../environments/environment';
         </div>
 
         <!-- Sécurité -->
-        <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6 relative overflow-hidden border-l-[6px] border-l-red-500">
+        <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-4 md:p-6 relative overflow-hidden border-l-[6px] border-l-red-500">
           <h3 class="text-base font-bold text-gray-900 mb-1 flex items-center gap-2">
             <div class="w-7 h-7 rounded-lg bg-red-50 text-red-500 flex items-center justify-center text-xs"><i class="fa-solid fa-shield-halved"></i></div>
             Sécurité — Mot de passe Admin
           </h3>
-          <p class="text-[11px] font-medium text-gray-500 mb-5 ml-9">Changez le mot de passe de connexion au back-office.</p>
+          <p class="text-[11px] font-medium text-gray-500 mb-5 ml-0 md:ml-9">Changez le mot de passe de connexion au back-office.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
               <label class="block text-[13px] font-bold text-gray-700 mb-1.5">Mot de passe actuel</label>
@@ -313,7 +317,7 @@ import { environment } from '../../../../../environments/environment';
       </div>
 
       <!-- Colonne droite : Aperçus -->
-      <div class="space-y-5">
+      <div class="space-y-5 min-w-0">
 
         <!-- Aperçu Header -->
         <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-5 sticky top-24">
@@ -321,9 +325,9 @@ import { environment } from '../../../../../environments/environment';
             <i class="fa-solid fa-eye mr-2 text-gray-400"></i> Aperçu — Barre du header
           </h3>
           <div class="bg-[#022c16] text-white rounded-xl p-4 text-[11px] flex flex-col gap-3 mb-5 shadow-inner">
-            <div class="flex items-center gap-2"><i class="fa-solid fa-phone text-[#008d36]"></i><span class="font-medium">{{ settings.telephone }}</span></div>
-            <div class="flex items-center gap-2"><i class="fa-solid fa-envelope text-[#008d36]"></i><span class="font-medium">{{ settings.email }}</span></div>
-            <div class="flex items-center gap-3 pt-2 border-t border-white/10 mt-1">
+            <div class="flex items-center gap-2 min-w-0"><i class="fa-solid fa-phone text-[#008d36]"></i><span class="font-medium break-all">{{ settings.telephone }}</span></div>
+            <div class="flex items-center gap-2 min-w-0"><i class="fa-solid fa-envelope text-[#008d36]"></i><span class="font-medium break-all">{{ settings.email }}</span></div>
+            <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-white/10 mt-1">
               <span class="text-white/60 font-medium">Réseaux :</span>
               <ng-container *ngFor="let social of availableSocials">
                 <i *ngIf="social.active" [class]="social.icon" [style.color]="social.color" class="text-sm"></i>
@@ -440,7 +444,11 @@ export class AdminSettingsComponent implements OnInit {
 
   constructor(private adminData: AdminDataService, public rbac: RbacService) {}
 
-  ngOnInit() {
+  ngOnInit() { this.loadSettings(); }
+
+  /** Charge les paramètres (force = relit le serveur, bouton « Actualiser » sur téléphone). */
+  loadSettings(force = false) {
+    if (force) { this.adminData.invalidate('settings'); this.isLoading = true; }
     this.adminData.getSettings().subscribe({
       next: (res: any) => {
         if (res.data && Object.keys(res.data).length > 0) {

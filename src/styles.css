@@ -174,3 +174,35 @@ input.jx-date-invalid {
   font-weight: 700;
   color: #dc2626;
 }
+
+/* ===== Kit mobile des pages d'administration (référence : page « Adhérents » sur téléphone) =====
+   Voir src/app/shared/components/mobile-kit/mobile-kit.ts */
+@layer components {
+  .m-card-lines > p, .m-line { @apply flex items-center gap-2 min-w-0; }
+  .m-card-lines > p > i, .m-line > i { @apply text-[11px] w-3.5 shrink-0; }
+  .m-card-lines > p > span { @apply truncate; }
+  /* Fiche d'actions : en-tête, bloc d'informations, boutons */
+  .m-sheet-head { @apply flex items-center gap-3 mb-4; }
+  .m-sheet-avatar { @apply w-12 h-12 rounded-full bg-gradient-to-br from-[#0b7a35] to-[#008d36] text-white text-xl font-black flex items-center justify-center shrink-0; }
+  .m-sheet-title { @apply font-black text-gray-900 text-lg leading-tight break-words; }
+  .m-sheet-info { @apply bg-gray-50 rounded-2xl p-3 mb-4 space-y-1.5 text-[13px] text-gray-600 break-words; }
+  .m-sheet-info > p, .m-sheet-info > a { @apply flex items-start gap-2; }
+  .m-sheet-info > p > i, .m-sheet-info > a > i { @apply text-[11px] w-4 mt-1 shrink-0; }
+  .m-actions { @apply grid grid-cols-1 gap-2; }
+  .m-actions-2 { @apply grid grid-cols-2 gap-2; }
+  .m-btn { @apply w-full py-3 rounded-xl font-bold flex items-center justify-center gap-2 disabled:opacity-50; }
+  .m-btn-primary { @apply m-btn bg-[#0b7a35] text-white; }
+  .m-btn-soft { @apply m-btn bg-[#e6f3eb] text-[#0b7a35]; }
+  .m-btn-gray { @apply m-btn bg-gray-50 text-gray-700; }
+  .m-btn-amber { @apply m-btn bg-amber-50 text-amber-700; }
+  .m-btn-blue { @apply m-btn bg-blue-50 text-blue-700; }
+  .m-btn-danger { @apply m-btn bg-red-50 text-red-600; }
+  /* Grand bouton vert pleine largeur (« Ajouter un adhérent ») */
+  .m-cta { @apply md:hidden w-full py-3.5 mb-3 bg-[#0b7a35] text-white rounded-full text-[15px] font-bold shadow-[0_6px_16px_rgba(0,141,54,0.25)] flex items-center justify-center gap-2 active:scale-[0.99] transition; }
+  .m-stats { @apply md:hidden grid grid-cols-2 gap-3 mb-4; }
+  .m-chips { @apply md:hidden mb-4; }
+  .m-list { @apply md:hidden space-y-3; }
+  .m-empty { @apply bg-white border border-gray-100 rounded-2xl p-8 text-center text-sm text-gray-400; }
+}
+/* La rangée de pastilles ne s'affiche que sur téléphone (.chip-scroller, hors couche, imposait display:flex) */
+@media (min-width: 768px) { .m-chips.chip-scroller { display: none; } }

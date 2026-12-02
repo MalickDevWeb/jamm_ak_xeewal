@@ -2,16 +2,74 @@ import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FinanceMovementsService, FinancialMovement } from '../../../../core/services/finance-movements.service';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-finance-movements',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ...MOBILE_KIT],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="animate-fade-in-up">
-      <!-- Header -->
-      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+      <!-- ===== Téléphone : présentation de la page Adhérents ===== -->
+      <app-m-hero icon="fa-clock-rotate-left" title="Journal des mouvements" subtitle="Historique complet des transactions financières" [loading]="isLoading" (refresh)="loadMovements()"></app-m-hero>
+      <div class="m-stats">
+        <app-m-stat icon="fa-solid fa-list" tone="blue" [value]="meta?.total ?? movements.length" label="Mouvements"></app-m-stat>
+        <app-m-stat icon="fa-regular fa-file-lines" tone="gray" [value]="(meta?.page || 1) + ' / ' + (meta?.totalPages || 1)" label="Page"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-arrow-down" tone="green" [value]="countDirection('CREDIT')" label="Crédits (page)"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-arrow-up" tone="red" [value]="countDirection('DEBIT')" label="Débits (page)"></app-m-stat>
+        <ng-container *ngIf="meta">
+          <app-m-stat icon="fa-solid fa-arrow-down" tone="green" [value]="'+ ' + formatCurrency(meta.pageCredit)" label="Crédit de la page" [wide]="true"></app-m-stat>
+          <app-m-stat icon="fa-solid fa-arrow-up" tone="red" [value]="'- ' + formatCurrency(meta.pageDebit)" label="Débit de la page" [wide]="true"></app-m-stat>
+          <app-m-stat icon="fa-solid fa-scale-balanced" tone="gray" [value]="formatCurrency(meta.pageNet)" label="Net de la page" [wide]="true"></app-m-stat>
+        </ng-container>
+      </div>
+      <app-m-search [(value)]="searchTerm" placeholder="Rechercher un mouvement..."></app-m-search>
+      <div class="m-chips chip-scroller">
+        <app-m-chip [primary]="true" icon="fa-solid fa-arrow-right-arrow-left" label="Tous les flux" allLabel="Tous les flux" [options]="directionOptions" [value]="filters.direction" (valueChange)="filters.direction=$event; loadMovements()"></app-m-chip>
+        <app-m-chip icon="fa-solid fa-layer-group" label="Source" allLabel="Toutes les sources" [options]="sourceOptions" [value]="filters.sourceType" (valueChange)="filters.sourceType=$event; loadMovements()"></app-m-chip>
+        <button *ngIf="searchTerm || filters.direction || filters.sourceType" (click)="resetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+          <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+        </button>
+      </div>
+
+      <!-- Liste en cartes : téléphone -->
+      <div class="m-list">
+        <div *ngIf="isLoading" class="m-empty"><i class="fa-solid fa-circle-notch fa-spin text-[#008d36]"></i> Chargement...</div>
+        <ng-container *ngIf="!isLoading">
+          <app-m-card *ngFor="let m of filteredMovements" [title]="(m.direction === 'CREDIT' ? '+ ' : '- ') + formatCurrency(m.amount)"
+            [icon]="m.direction === 'CREDIT' ? 'fa-solid fa-arrow-down' : 'fa-solid fa-arrow-up'"
+            [avatarClass]="m.direction === 'CREDIT' ? 'bg-gradient-to-br from-[#0b7a35] to-[#008d36]' : 'bg-gradient-to-br from-red-500 to-red-600'"
+            [badge]="m.type" [badgeClass]="m.direction === 'CREDIT' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'" (tap)="openSheet(m)">
+            <p><i class="fa-regular fa-calendar"></i><span>{{ formatDate(m.createdAt) }}</span></p>
+            <p><i class="fa-solid fa-layer-group"></i><span>{{ m.sourceType }}</span></p>
+            <p><i class="fa-solid fa-wallet"></i><span>{{ m.account?.name || 'Inconnu' }}</span></p>
+          </app-m-card>
+          <div *ngIf="filteredMovements.length === 0" class="m-empty">Aucun mouvement trouvé pour ces filtres.</div>
+        </ng-container>
+      </div>
+
+      <!-- Fiche de détail : téléphone -->
+      <app-m-sheet [open]="!!sheet" label="Détail du mouvement" (closed)="closeSheet()">
+        <ng-container *ngIf="sheet">
+          <div class="m-sheet-head">
+            <div class="m-sheet-avatar" [ngClass]="sheet.direction === 'CREDIT' ? '' : '!from-red-500 !to-red-600'"><i class="fa-solid" [ngClass]="sheet.direction === 'CREDIT' ? 'fa-arrow-down' : 'fa-arrow-up'"></i></div>
+            <p class="m-sheet-title flex-1 min-w-0" [ngClass]="sheet.direction === 'CREDIT' ? '!text-green-600' : '!text-red-600'">{{ sheet.direction === 'CREDIT' ? '+' : '-' }} {{ formatCurrency(sheet.amount) }}</p>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="sheet.direction === 'CREDIT' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'">{{ sheet.type }}</span>
+          </div>
+          <div class="m-sheet-info">
+            <p><i class="fa-regular fa-calendar"></i>{{ formatDate(sheet.createdAt) }}</p>
+            <p><i class="fa-solid fa-arrow-right-arrow-left"></i>{{ sheet.direction === 'CREDIT' ? 'Crédit (+)' : 'Débit (-)' }}</p>
+            <p><i class="fa-solid fa-layer-group"></i>Source : {{ sheet.sourceType }}</p>
+            <p *ngIf="sheet.externalReference"><i class="fa-solid fa-hashtag"></i><span class="font-mono break-all">Réf : {{ sheet.externalReference }}</span></p>
+            <p *ngIf="sheet.internalReference"><i class="fa-solid fa-barcode"></i><span class="font-mono break-all">Réf. interne : {{ sheet.internalReference }}</span></p>
+            <p><i class="fa-solid fa-wallet"></i><span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full" [ngClass]="getAccountColor(sheet.account?.type)"></span>{{ sheet.account?.name || 'Inconnu' }}</span></p>
+          </div>
+        </ng-container>
+      </app-m-sheet>
+
+      <!-- Header (tablette et ordinateur) -->
+      <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
         <div class="flex items-center gap-4 min-w-0">
           <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
             <i class="fa-solid fa-clock-rotate-left text-[#008d36] text-2xl"></i>
@@ -24,7 +82,7 @@ import { FinanceMovementsService, FinancialMovement } from '../../../../core/ser
       </div>
 
       <!-- Filtres -->
-      <div class="bg-white border border-gray-100 rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.02)] p-6 mb-6">
+      <div class="hidden md:block bg-white border border-gray-100 rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.02)] p-6 mb-6">
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <!-- Flux -->
           <div>
@@ -58,7 +116,7 @@ import { FinanceMovementsService, FinancialMovement } from '../../../../core/ser
       </div>
 
       <!-- Résumé de la page (si données dispo) -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8" *ngIf="meta">
+      <div class="hidden md:grid grid-cols-1 md:grid-cols-3 gap-6 mb-8" *ngIf="meta">
         <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
           <div>
             <p class="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Crédit de la page</p>
@@ -88,7 +146,7 @@ import { FinanceMovementsService, FinancialMovement } from '../../../../core/ser
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div class="hidden md:block bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         <div *ngIf="isLoading" class="p-10 flex justify-center">
           <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-[#022c16]"></div>
         </div>
@@ -140,7 +198,7 @@ import { FinanceMovementsService, FinancialMovement } from '../../../../core/ser
       </div>
       
       <!-- Pagination (simplifiée) -->
-      <div class="mt-6 flex justify-between items-center" *ngIf="meta && meta.totalPages > 1">
+      <div class="mt-6 flex justify-between items-center gap-2" *ngIf="meta && meta.totalPages > 1">
         <button (click)="changePage(-1)" [disabled]="meta.page === 1" class="px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm font-bold disabled:opacity-50 hover:bg-gray-50">Précédent</button>
         <span class="text-sm text-gray-500 font-medium">Page {{ meta.page }} sur {{ meta.totalPages }}</span>
         <button (click)="changePage(1)" [disabled]="meta.page === meta.totalPages" class="px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm font-bold disabled:opacity-50 hover:bg-gray-50">Suivant</button>
@@ -196,6 +254,38 @@ export class AdminFinanceMovementsComponent implements OnInit {
       this.loadMovements();
     }
   }
+
+  // === Téléphone : recherche, filtres en pastilles, fiche de détail ===
+  searchTerm = '';
+  sheet: FinancialMovement | null = null;
+  readonly directionOptions = [
+    { value: 'CREDIT', label: 'Crédit (+)' },
+    { value: 'DEBIT', label: 'Débit (-)' },
+  ];
+  readonly sourceOptions = [
+    { value: 'PAYMENT', label: 'Paiement / Cotisation' },
+    { value: 'EXPENSE', label: 'Dépense' },
+    { value: 'REFUND', label: 'Remboursement' },
+  ];
+
+  get filteredMovements(): FinancialMovement[] {
+    const q = this.searchTerm.trim().toLowerCase();
+    if (!q) return this.movements;
+    return this.movements.filter((m) =>
+      [m.type, m.sourceType, m.externalReference, m.internalReference, m.account?.name].some((v) => String(v ?? '').toLowerCase().includes(q)));
+  }
+
+  countDirection(d: string): number { return this.movements.filter((m) => m.direction === d).length; }
+
+  resetFilters() {
+    const reload = !!(this.filters.direction || this.filters.sourceType);
+    this.searchTerm = '';
+    this.filters.direction = '';
+    this.filters.sourceType = '';
+    if (reload) this.loadMovements(); else this.cdr.markForCheck();
+  }
+  openSheet(m: FinancialMovement) { this.sheet = m; this.cdr.markForCheck(); }
+  closeSheet() { this.sheet = null; this.cdr.markForCheck(); }
 
   formatCurrency(value: number): string {
     if (value === undefined || value === null) return '0 XOF';

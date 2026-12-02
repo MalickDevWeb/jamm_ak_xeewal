@@ -11,6 +11,7 @@ import { RbacService } from '../../../../core/services/rbac.service';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 type BesoinType = 'ALL' | 'VOCAL' | 'TEXT';
 
@@ -18,7 +19,7 @@ type BesoinType = 'ALL' | 'VOCAL' | 'TEXT';
   selector: 'app-admin-besoins',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, ConfirmDialogComponent, AlertPopupComponent, BulkActionsBarComponent],
+  imports: [CommonModule, FormsModule, ConfirmDialogComponent, AlertPopupComponent, BulkActionsBarComponent, ...MOBILE_KIT],
   template: `
   <div class="animate-fade-in-up max-w-[1600px] mx-auto">
 
@@ -30,8 +31,29 @@ type BesoinType = 'ALL' | 'VOCAL' | 'TEXT';
       (close)="showAlertPopup = false">
     </app-alert-popup>
 
-    <!-- Header -->
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+    <!-- ===== Téléphone : présentation de la page Adhérents ===== -->
+    <app-m-hero icon="fa-clipboard-list" title="Besoins déclarés" subtitle="Les demandes et besoins des quartiers" [loading]="isLoading" (refresh)="loadBesoins()"></app-m-hero>
+    <div class="m-stats">
+      <app-m-stat icon="fa-solid fa-clipboard-list" [value]="besoins.length" label="Total besoins"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-microphone" tone="violet" [value]="vocalCount" label="Messages vocaux"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-file-lines" tone="blue" [value]="textCount" label="Textes"></app-m-stat>
+      <app-m-stat icon="fa-solid fa-circle-exclamation" tone="red" [value]="mStats.haute" label="Urgence haute"></app-m-stat>
+      <app-m-stat icon="fa-regular fa-clock" tone="amber" [value]="mStats.enAttente" label="En attente de traitement" [extra]="mStats.resolus + ' résolu(s)'" [wide]="true"></app-m-stat>
+    </div>
+    <button *ngIf="rbac.hasPermission('besoins.create')" (click)="openModal()" class="m-cta"><i class="fa-solid fa-plus"></i> Nouveau besoin</button>
+    <app-m-search [value]="searchQuery" (valueChange)="searchQuery = $event; onSearchChange()" placeholder="Rechercher dans les descriptions..."></app-m-search>
+    <div class="m-chips chip-scroller">
+      <app-m-chip [primary]="true" icon="fa-solid fa-filter" label="Tous" allLabel="Tous les statuts" [options]="statutChipOptions" [value]="filters.statut" (valueChange)="filters.statut = $event; applyFilters()"></app-m-chip>
+      <app-m-chip icon="fa-solid fa-list" label="Type" allLabel="Tous les types" emptyValue="ALL" [options]="typeChipOptions" [value]="activeType" (valueChange)="setTypeFilter($event)"></app-m-chip>
+      <app-m-chip icon="fa-solid fa-triangle-exclamation" label="Urgence" allLabel="Toutes urgences" [options]="urgenceChipOptions" [value]="filters.urgence" (valueChange)="filters.urgence = $event; applyFilters()"></app-m-chip>
+      <app-m-chip icon="fa-solid fa-location-dot" label="Quartier" allLabel="Tous les quartiers" [options]="quartierChipOptions" [value]="filters.quartier" (valueChange)="filters.quartier = $event; applyFilters()"></app-m-chip>
+      <button *ngIf="hasActiveFilters" (click)="resetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+        <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+      </button>
+    </div>
+
+    <!-- Header (tablette et ordinateur) -->
+    <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
       <div class="flex items-center gap-4">
         <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center">
           <i class="fa-solid fa-clipboard-list text-[#008d36] text-2xl"></i>
@@ -51,8 +73,8 @@ type BesoinType = 'ALL' | 'VOCAL' | 'TEXT';
       </div>
     </div>
 
-    <!-- Filtres -->
-    <div class="bg-white border border-gray-100 rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.02)] p-6 mb-6">
+    <!-- Filtres (tablette et ordinateur) -->
+    <div class="hidden md:block bg-white border border-gray-100 rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.02)] p-6 mb-6">
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <!-- Type -->
         <div>
@@ -100,7 +122,7 @@ type BesoinType = 'ALL' | 'VOCAL' | 'TEXT';
           <div class="relative">
             <select [(ngModel)]="filters.quartier" (change)="applyFilters()" class="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-100 rounded-xl text-[13px] font-semibold text-gray-700 focus:outline-none focus:border-[#022c16] appearance-none">
               <option value="">Tous les quartiers</option>
-              <option *ngFor="let q of quartiers" [value]="q">{{ q }}</option>
+              <option *ngFor="let q of quartierChipOptions" [value]="q.value">{{ q.label }}</option>
             </select>
             <i class="fa-solid fa-location-dot absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
             <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 text-[10px] pointer-events-none"></i>
@@ -119,8 +141,8 @@ type BesoinType = 'ALL' | 'VOCAL' | 'TEXT';
       </div>
     </div>
 
-    <!-- Summary bar -->
-    <div class="bg-[#e6f3eb] rounded-2xl p-4 mb-6 flex items-center justify-between border border-[#cce7d6]">
+    <!-- Summary bar (tablette et ordinateur ; le nombre reste visible sur téléphone dans « Sélectionner tout ») -->
+    <div class="hidden md:flex bg-[#e6f3eb] rounded-2xl p-4 mb-6 items-center justify-between border border-[#cce7d6]">
       <div class="flex items-center gap-3">
         <i class="fa-solid fa-bullhorn text-[#008d36] text-lg"></i>
         <span class="font-black text-gray-900">{{ filteredBesoins.length }} besoin(s) déclaré(s)</span>
@@ -140,8 +162,8 @@ type BesoinType = 'ALL' | 'VOCAL' | 'TEXT';
       </div>
     </div>
 
-    <!-- Vide -->
-    <div *ngIf="!isLoading && filteredBesoins.length === 0" class="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+    <!-- Vide (tablette et ordinateur) -->
+    <div *ngIf="!isLoading && filteredBesoins.length === 0" class="hidden md:flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
       <div class="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mb-4">
         <i class="fa-solid fa-bullhorn text-3xl text-gray-300"></i>
       </div>
@@ -155,8 +177,58 @@ type BesoinType = 'ALL' | 'VOCAL' | 'TEXT';
       <span class="text-sm font-semibold text-gray-600">Sélectionner tout ({{ filteredBesoins.length }})</span>
     </div>
 
-    <!-- Grille de besoins -->
-    <div *ngIf="!isLoading && filteredBesoins.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+    <!-- Liste en cartes : téléphone -->
+    <div *ngIf="!isLoading" class="m-list mb-8">
+      <app-m-card *ngFor="let b of filteredBesoins; trackBy: trackById" [title]="besoinTitle(b)"
+        [icon]="b.vocalUrl ? 'fa-solid fa-microphone' : 'fa-solid fa-file-lines'" [avatarClass]="b.urgence === 'HAUTE' ? 'bg-red-500' : ''"
+        [badge]="statutLabel(b.statut)" [badgeClass]="statutClass(b.statut)" [selected]="isSelected(b.id)" (tap)="openSheet(b)">
+        <p><i class="fa-solid fa-location-dot"></i><span>{{ b.quartier || 'Quartier non précisé' }}</span></p>
+        <p><i class="fa-solid fa-circle-exclamation"></i><span>Urgence {{ urgenceLabel(b.urgence) }}<ng-container *ngIf="b.vocalUrl"> · Message vocal</ng-container></span></p>
+        <p *ngIf="b.contact"><i class="fa-solid fa-phone"></i><span>{{ b.contact }}</span></p>
+        <p><i class="fa-regular fa-calendar"></i><span>{{ b.createdAt | date:'dd/MM/yyyy à HH:mm' }}</span></p>
+      </app-m-card>
+      <div *ngIf="filteredBesoins.length === 0" class="m-empty">
+        <p class="font-bold text-gray-600 mb-1">Aucun signalement trouvé</p>
+        Modifiez vos filtres ou attendez de nouveaux signalements.
+      </div>
+    </div>
+
+    <!-- Fiche d'actions : téléphone -->
+    <app-m-sheet [open]="!!sheet" [label]="'Actions pour ' + (sheet ? besoinTitle(sheet) : '')" (closed)="closeSheet()">
+      <ng-container *ngIf="sheet">
+        <div class="m-sheet-head">
+          <div class="m-sheet-avatar" [ngClass]="{'bg-none bg-red-500': sheet.urgence === 'HAUTE'}"><i class="fa-solid" [ngClass]="sheet.vocalUrl ? 'fa-microphone' : 'fa-file-lines'"></i></div>
+          <div class="min-w-0 flex-1">
+            <p class="m-sheet-title line-clamp-3">{{ besoinTitle(sheet) }}</p>
+            <p class="text-[12px] text-gray-500">{{ sheet.vocalUrl ? 'Message vocal' : 'Texte' }}</p>
+          </div>
+          <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="statutClass(sheet.statut)">{{ statutLabel(sheet.statut) }}</span>
+        </div>
+        <div class="m-sheet-info">
+          <p class="text-gray-700 whitespace-pre-line">{{ sheet.description === '(Message vocal joint)' ? 'Le citoyen signale un problème et demande une intervention rapide des services techniques par message vocal.' : sheet.description }}</p>
+          <div *ngIf="sheet.vocalUrl" class="py-1">
+            <p class="text-[11px] text-red-500 font-bold flex items-center gap-1.5 mb-1.5"><span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span> Écoute sécurisée</p>
+            <audio [src]="sheet.vocalUrl" controls class="w-full h-10" style="accent-color: #008d36;"></audio>
+          </div>
+          <p><i class="fa-solid fa-circle-exclamation"></i><span>Urgence : <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase" [ngClass]="getUrgenceBadgeClass(sheet.urgence)">{{ urgenceLabel(sheet.urgence) }}</span></span></p>
+          <p><i class="fa-solid fa-location-dot"></i>{{ sheet.quartier || 'Quartier non précisé' }}</p>
+          <p *ngIf="sheet.categorie"><i class="fa-solid fa-tag"></i>{{ sheet.categorie }}</p>
+          <a *ngIf="sheet.contact" [href]="'tel:' + sheet.contact" class="font-semibold text-[#0b7a35]"><i class="fa-solid fa-phone"></i>{{ sheet.contact }}</a>
+          <p><i class="fa-regular fa-calendar"></i>Déclaré le {{ sheet.createdAt | date:'dd/MM/yyyy à HH:mm' }}</p>
+        </div>
+        <div class="m-actions">
+          <button *ngIf="sheet.statut === 'EN_ATTENTE' || sheet.statut === 'EN_COURS'" (click)="sheetAction('Traiter')" [disabled]="!rbac.hasPermission('besoins.update')" class="m-btn-primary"><i class="fa-solid fa-gears"></i> Traiter</button>
+          <button *ngIf="sheet.statut === 'RESOLU' && rbac.hasPermission('besoins.update')" (click)="sheetAction('Réouvrir')" class="m-btn-gray"><i class="fa-solid fa-rotate-left"></i> Réouvrir</button>
+          <div class="m-actions-2">
+            <button (click)="sheetAction('Sélectionner')" class="m-btn-gray" [class.col-span-2]="!rbac.hasPermission('besoins.delete')"><i class="fa-regular fa-square-check text-sm"></i> {{ isSelected(sheet.id) ? 'Désélectionner' : 'Sélectionner' }}</button>
+            <button *ngIf="rbac.hasPermission('besoins.delete')" (click)="sheetAction('Supprimer')" class="m-btn-danger"><i class="fa-solid fa-trash text-sm"></i> Supprimer</button>
+          </div>
+        </div>
+      </ng-container>
+    </app-m-sheet>
+
+    <!-- Grille de besoins : tablette et ordinateur -->
+    <div *ngIf="!isLoading && filteredBesoins.length > 0" class="hidden md:grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
       <div *ngFor="let b of filteredBesoins; trackBy: trackById" 
            class="relative bg-white rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.04)] overflow-hidden flex flex-col p-5 group hover:shadow-lg transition-shadow border-y border-r border-y-gray-100 border-r-gray-100 border-l-[6px]"
            [class.bg-red-50]="isSelected(b.id)"
@@ -295,7 +367,7 @@ type BesoinType = 'ALL' | 'VOCAL' | 'TEXT';
       [visible]="showConfirmDialog"
       [title]="confirmTitle"
       message="Cette action est irréversible."
-      (confirm)="confirmDelete()"
+      (confirm)="onBulkConfirmAction()"
       (cancel)="showConfirmDialog = false">
     </app-confirm-dialog>
   
@@ -534,6 +606,7 @@ export class AdminbesoinsComponent implements OnInit, OnDestroy {
 
   deleteBesoin(besoin: any) {
     this.itemToDelete = besoin;
+    this.confirmActionType = 'delete';
     this.confirmTitle = `Supprimer définitivement ce signalement de ${besoin.quartier || 'ce quartier'} ?`;
     this.showConfirmDialog = true;
   }
@@ -567,6 +640,7 @@ export class AdminbesoinsComponent implements OnInit, OnDestroy {
   }
 
   onBulkConfirmAction() {
+    if (this.confirmActionType === 'bulk_delete_selected' || this.confirmActionType === 'bulk_delete_all') this.showConfirmDialog = false;
     if (this.confirmActionType === 'bulk_delete_selected') {
       this.loadingBulk = true;
       const ids = Array.from(this.selectedIds);
@@ -576,6 +650,7 @@ export class AdminbesoinsComponent implements OnInit, OnDestroy {
           this.selectedIds.clear();
           this.loadingBulk = false;
           this.applyClientFilters();
+          this.cdr.markForCheck();
         })
         .catch(() => { this.loadingBulk = false; this.cdr.markForCheck(); });
     } else if (this.confirmActionType === 'bulk_delete_all') {
@@ -595,6 +670,62 @@ export class AdminbesoinsComponent implements OnInit, OnDestroy {
   }
 
   trackById(_: number, b: any) { return b.id; }
+
+  // === Téléphone : filtres en pastilles, statistiques, fiche d'actions ===
+  sheet: any = null;
+  readonly typeChipOptions = [
+    { value: 'VOCAL', label: 'Vocal' },
+    { value: 'TEXT', label: 'Texte' },
+  ];
+  private static readonly STATUT_LABELS: Record<string, string> = { EN_ATTENTE: 'En attente', EN_COURS: 'En cours', RESOLU: 'Résolu' };
+  private static readonly URGENCE_LABELS: Record<string, string> = { HAUTE: 'Haute', MOYENNE: 'Moyenne', BASSE: 'Basse' };
+
+  /** Les options viennent du serveur (objets { value, label }) ; on accepte aussi de simples textes. */
+  private toChip(o: any) { return typeof o === 'string' ? { value: o, label: o } : { value: o?.value, label: o?.label || o?.value }; }
+  get statutChipOptions() { return (this.statuts || []).map((o) => this.toChip(o)); }
+  get urgenceChipOptions() { return (this.urgences || []).map((o) => this.toChip(o)); }
+  get quartierChipOptions() { return (this.quartiers || []).map((o) => this.toChip(o)); }
+
+  statutLabel(st: string): string {
+    const opt = (this.statuts || []).find((o: any) => o?.value === st);
+    return opt?.label || AdminbesoinsComponent.STATUT_LABELS[st] || (st || '').replace(/_/g, ' ');
+  }
+  urgenceLabel(u: string): string {
+    const opt = (this.urgences || []).find((o: any) => o?.value === u);
+    return opt?.label || AdminbesoinsComponent.URGENCE_LABELS[u] || u || '-';
+  }
+  statutClass(st: string): string {
+    if (st === 'RESOLU') return 'bg-[#e6f3eb] text-[#008d36]';
+    if (st === 'EN_COURS') return 'bg-blue-50 text-blue-600';
+    if (st === 'EN_ATTENTE') return 'bg-amber-50 text-amber-700';
+    return 'bg-gray-100 text-gray-500';
+  }
+  besoinTitle(b: any): string {
+    if (b.titre) return b.titre;
+    if (b.vocalUrl) return 'Message vocal du citoyen';
+    return b.description || 'Signalement citoyen';
+  }
+
+  get mStats() {
+    const list = this.besoins || [];
+    return {
+      haute: list.filter((b: any) => b.urgence === 'HAUTE').length,
+      enAttente: list.filter((b: any) => b.statut === 'EN_ATTENTE').length,
+      resolus: list.filter((b: any) => b.statut === 'RESOLU').length,
+    };
+  }
+
+  openSheet(b: any) { this.sheet = b; this.cdr.markForCheck(); }
+  closeSheet() { this.sheet = null; this.cdr.markForCheck(); }
+  sheetAction(type: string) {
+    const b = this.sheet;
+    this.closeSheet();
+    if (!b) return;
+    if (type === 'Traiter') { if (this.rbac.hasPermission('besoins.update')) this.updateStatut(b, 'RESOLU'); }
+    else if (type === 'Réouvrir') this.updateStatut(b, 'EN_ATTENTE');
+    else if (type === 'Sélectionner') this.toggleSelection(b.id);
+    else if (type === 'Supprimer') this.deleteBesoin(b);
+  }
 
   getCardColors(b: any) {
     if (b.vocalUrl) return { border: 'border-l-[#008d36]', bg: 'bg-[#e6f3eb]', text: 'text-[#008d36]' };

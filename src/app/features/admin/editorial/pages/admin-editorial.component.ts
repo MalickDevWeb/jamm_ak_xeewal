@@ -7,11 +7,12 @@ import { RbacService } from '../../../../core/services/rbac.service';
 import { CloudinaryUploadService } from '../../../../core/services/cloudinary-upload.service';
 import { BackgroundSaveService, BackgroundFile, BackgroundJob } from '../../../../core/services/background-save.service';
 import { AlertPopupComponent, AlertType } from '../../../../shared/components/alert-popup/alert-popup.component';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-editorial',
   standalone: true,
-  imports: [CommonModule, FormsModule, AlertPopupComponent],
+  imports: [CommonModule, FormsModule, AlertPopupComponent, ...MOBILE_KIT],
   providers: [AdminDataService],
   template: `
   <div class="animate-fade-in-up max-w-[1600px] mx-auto">
@@ -23,8 +24,11 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
       (close)="showAlertPopup = false">
     </app-alert-popup>
 
-    <!-- Header -->
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+    <!-- ===== Téléphone : bannière ===== -->
+    <app-m-hero icon="fa-pen-ruler" title="Contenu Éditorial" subtitle="Textes des pages Accueil, Le Mouvement et Nos Axes" [loading]="isLoading" (refresh)="loadContent(true)"></app-m-hero>
+
+    <!-- Header (tablette et ordinateur) -->
+    <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
       <div class="flex items-center gap-4">
         <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
           <i class="fa-solid fa-pen-ruler text-[#008d36] text-2xl"></i>
@@ -56,7 +60,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
     <div *ngIf="activeTab === 'home'" class="space-y-6">
 
       <!-- Section Hero -->
-      <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6">
+      <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-4 md:p-6">
         <h3 class="text-base font-bold text-gray-900 mb-5 flex items-center gap-2">
           <div class="w-7 h-7 rounded-lg bg-[#e6f3eb] text-[#008d36] flex items-center justify-center text-xs"><i class="fa-solid fa-heading"></i></div>
           Section Hero (Haut de page)
@@ -78,7 +82,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
       </div>
 
       <!-- Photo du Président -->
-      <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6">
+      <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-4 md:p-6">
         <h3 class="text-base font-bold text-gray-900 mb-5 flex items-center gap-2">
           <div class="w-7 h-7 rounded-lg bg-[#e6f3eb] text-[#008d36] flex items-center justify-center text-xs"><i class="fa-solid fa-camera"></i></div>
           Photo du Président
@@ -109,7 +113,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
       </div>
 
       <!-- Message du Président -->
-      <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6">
+      <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-4 md:p-6">
         <h3 class="text-base font-bold text-gray-900 mb-5 flex items-center gap-2">
           <div class="w-7 h-7 rounded-lg bg-[#e6f3eb] text-[#008d36] flex items-center justify-center text-xs"><i class="fa-solid fa-quote-right"></i></div>
           Message du Président
@@ -138,7 +142,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
       </div>
 
       <!-- Statistiques -->
-      <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6">
+      <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-4 md:p-6">
         <h3 class="text-base font-bold text-gray-900 mb-5 flex items-center gap-2">
           <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-xs"><i class="fa-solid fa-chart-bar"></i></div>
           Statistiques d'Impact
@@ -196,7 +200,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
     <div *ngIf="activeTab === 'mouvement'" class="space-y-6">
 
       <!-- Hero & Intro -->
-      <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6">
+      <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-4 md:p-6">
         <h3 class="text-base font-bold text-gray-900 mb-5 flex items-center gap-2">
           <div class="w-7 h-7 rounded-lg bg-[#e6f3eb] text-[#008d36] flex items-center justify-center text-xs"><i class="fa-solid fa-heading"></i></div>
           Section Hero — "Qui sommes-nous ?"
@@ -226,13 +230,13 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
       </div>
 
       <!-- Vision / Mission / Valeurs -->
-      <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6">
+      <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-4 md:p-6">
         <h3 class="text-base font-bold text-gray-900 mb-5 flex items-center gap-2">
           <div class="w-7 h-7 rounded-lg bg-[#e6f3eb] text-[#008d36] flex items-center justify-center text-xs"><i class="fa-solid fa-compass"></i></div>
           Section "Ce qui nous anime" — Vision, Mission, Valeurs
         </h3>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div class="bg-gray-50 rounded-xl p-5 border border-gray-100">
+          <div class="bg-gray-50 rounded-xl p-4 md:p-5 border border-gray-100 min-w-0">
             <div class="flex items-center gap-2 mb-4">
               <div class="w-8 h-8 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center text-sm"><i class="fa-solid fa-eye"></i></div>
               <span class="text-sm font-bold text-gray-900">Notre Vision</span>
@@ -240,7 +244,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
             <textarea [(ngModel)]="mouvement.vision" rows="5"
               class="w-full px-3 py-2.5 border border-gray-200 bg-white rounded-lg text-sm text-gray-700 focus:ring-1 focus:ring-[#022c16] focus:border-[#022c16] transition-all resize-none outline-none"></textarea>
           </div>
-          <div class="bg-gray-50 rounded-xl p-5 border border-gray-100">
+          <div class="bg-gray-50 rounded-xl p-4 md:p-5 border border-gray-100 min-w-0">
             <div class="flex items-center gap-2 mb-4">
               <div class="w-8 h-8 bg-amber-50 text-amber-600 rounded-lg flex items-center justify-center text-sm"><i class="fa-solid fa-bullseye"></i></div>
               <span class="text-sm font-bold text-gray-900">Notre Mission</span>
@@ -248,7 +252,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
             <textarea [(ngModel)]="mouvement.mission" rows="5"
               class="w-full px-3 py-2.5 border border-gray-200 bg-white rounded-lg text-sm text-gray-700 focus:ring-1 focus:ring-[#022c16] focus:border-[#022c16] transition-all resize-none outline-none"></textarea>
           </div>
-          <div class="bg-gray-50 rounded-xl p-5 border border-gray-100">
+          <div class="bg-gray-50 rounded-xl p-4 md:p-5 border border-gray-100 min-w-0">
             <div class="flex items-center gap-2 mb-4">
               <div class="w-8 h-8 bg-[#e6f3eb] text-[#008d36] rounded-lg flex items-center justify-center text-sm"><i class="fa-solid fa-heart"></i></div>
               <span class="text-sm font-bold text-gray-900">Nos Valeurs</span>
@@ -282,7 +286,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
     <div *ngIf="activeTab === 'axes'" class="space-y-6">
 
       <!-- Hero Axes -->
-      <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6">
+      <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-4 md:p-6">
         <h3 class="text-base font-bold text-gray-900 mb-5 flex items-center gap-2">
           <div class="w-7 h-7 rounded-lg bg-[#e6f3eb] text-[#008d36] flex items-center justify-center text-xs"><i class="fa-solid fa-heading"></i></div>
           Section Hero — "Nos 3 Pôles d'Action"
@@ -302,7 +306,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
       </div>
 
       <!-- Les 3 pôles -->
-      <div *ngFor="let pole of axes.poles; let i = index" class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6">
+      <div *ngFor="let pole of axes.poles; let i = index" class="bg-white border border-gray-100 rounded-2xl shadow-sm p-4 md:p-6">
         <h3 class="text-base font-bold text-gray-900 mb-5 flex items-center gap-2">
           <div class="w-7 h-7 rounded-full bg-[#022c16] text-white flex items-center justify-center text-xs font-black">{{ i + 1 }}</div>
           Pôle {{ i + 1 }}
@@ -479,21 +483,34 @@ export class AdminEditorialComponent implements OnInit, OnDestroy {
     this.activeTab = snap.section;
   }
 
-  ngOnInit() {
+  /** Charge les 3 sections (force = relit le serveur, bouton « Actualiser » sur téléphone). */
+  loadContent(force = false) {
+    if (force) ['home', 'mouvement', 'axes'].forEach((pg) => this.adminData.invalidate(`editorial_${pg}`));
+    let pending = 3;
+    this.isLoading = true;
+    const done = () => { if (--pending === 0) this.isLoading = false; };
     this.adminData.getEditorial('home').pipe(takeUntil(this.destroy$)).subscribe({
       next: (res: any) => {
         if (res.data && !this.restoredSections.has('home')) {
           this.home = res.data;
           this.resetPhoto(res.data.presidentPhoto);
         }
-      }
+        done();
+      },
+      error: done
     });
     this.adminData.getEditorial('mouvement').pipe(takeUntil(this.destroy$)).subscribe({
-      next: (res: any) => { if (res.data && !this.restoredSections.has('mouvement')) this.mouvement = res.data; }
+      next: (res: any) => { if (res.data && !this.restoredSections.has('mouvement')) this.mouvement = res.data; done(); },
+      error: done
     });
     this.adminData.getEditorial('axes').pipe(takeUntil(this.destroy$)).subscribe({
-      next: (res: any) => { if (res.data && !this.restoredSections.has('axes')) this.axes = res.data; }
+      next: (res: any) => { if (res.data && !this.restoredSections.has('axes')) this.axes = res.data; done(); },
+      error: done
     });
+  }
+
+  ngOnInit() {
+    this.loadContent();
 
     // Enregistrement en arrière-plan réussi : confirmation + mise à jour de la photo enregistrée
     this.bgSave.completed$.pipe(takeUntil(this.destroy$)).subscribe((job) => {

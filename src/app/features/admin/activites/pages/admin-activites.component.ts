@@ -27,16 +27,37 @@ import { environment } from '../../../../../environments/environment';
 import { CategoryPickerComponent } from '../../../../shared/components/category-picker/category-picker.component';
 
 import { PublicVisibilityComponent } from '../../../../shared/components/public-visibility/public-visibility.component';
+import { MOBILE_KIT } from '../../../../shared/components/mobile-kit/mobile-kit';
 
 @Component({
   selector: 'app-admin-activites',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, ConfirmDialogComponent, BulkActionsBarComponent, CategoryPickerComponent, PublicVisibilityComponent],
+  imports: [CommonModule, FormsModule, ConfirmDialogComponent, BulkActionsBarComponent, CategoryPickerComponent, PublicVisibilityComponent, ...MOBILE_KIT],
   template: `
     <div class="animate-fade-in-up max-w-[1600px] mx-auto">
-      <!-- Header -->
-      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+      <!-- ===== Téléphone : présentation de la page Adhérents ===== -->
+      <app-m-hero icon="fa-regular fa-calendar" title="Activités" [subtitle]="total() + ' activité(s) enregistrée(s)'" [loading]="isLoading()" (refresh)="refreshActivites()"></app-m-hero>
+      <div class="m-stats">
+        <app-m-stat icon="fa-solid fa-image" [value]="photosCount()" label="Photos"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-video" tone="red" [value]="videosCount()" label="Vidéos"></app-m-stat>
+        <app-m-stat icon="fa-regular fa-calendar" tone="blue" [value]="ceMoisCount()" label="Ce mois"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-check-circle" tone="teal" [value]="publieesCount()" label="Publiées"></app-m-stat>
+        <app-m-stat icon="fa-solid fa-photo-film" tone="violet" [value]="total()" label="Total activités" [extra]="(publieesPercent() | number:'1.0-0') + '% publiées'" [wide]="true"></app-m-stat>
+      </div>
+      <button *ngIf="rbac.hasPermission('activities.create')" (click)="openCreateModal()" class="m-cta"><i class="fa-solid fa-plus"></i> Nouvelle activité</button>
+      <app-m-search [(value)]="mSearch" placeholder="Rechercher une activité..."></app-m-search>
+      <div class="m-chips chip-scroller">
+        <app-m-chip [primary]="true" icon="fa-solid fa-table-cells-large" label="Tous" allLabel="Tous les statuts" [options]="mStatutOptions" [(value)]="mFilterStatut"></app-m-chip>
+        <app-m-chip icon="fa-solid fa-photo-film" label="Type" allLabel="Tous les types" [options]="mTypeOptions" [(value)]="mFilterType"></app-m-chip>
+        <app-m-chip icon="fa-solid fa-tag" label="Catégorie" allLabel="Toutes les catégories" [options]="mCategorieOptions" [(value)]="mFilterCategorie"></app-m-chip>
+        <button *ngIf="mSearch || mFilterStatut || mFilterType || mFilterCategorie" (click)="mResetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+          <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+        </button>
+      </div>
+
+      <!-- Header (tablette et ordinateur) -->
+      <div class="hidden md:flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
         <div class="flex items-center gap-4 min-w-0">
           <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
             <i class="fa-regular fa-calendar text-[#008d36] text-2xl"></i>
@@ -56,8 +77,8 @@ import { PublicVisibilityComponent } from '../../../../shared/components/public-
         </div>
       </div>
 
-      <!-- Stats Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <!-- Stats Cards (tablette et ordinateur) -->
+      <div class="hidden md:grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- Photos -->
         <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex items-center gap-4">
           <div class="w-12 h-12 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
@@ -133,8 +154,54 @@ import { PublicVisibilityComponent } from '../../../../shared/components/public-
         <span class="text-sm font-semibold text-gray-600">Sélectionner tout ({{ activites().length }})</span>
       </div>
 
-      <!-- Activities Grid -->
-      <div *ngIf="!isLoading() && activites().length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+      <!-- Liste en cartes : téléphone -->
+      <div *ngIf="!isLoading() && activites().length > 0" class="m-list mb-8">
+        <app-m-card *ngFor="let a of mFilteredActivites; trackBy: trackById" [title]="a.titre" [image]="mCover(a)" icon="fa-solid fa-image"
+          [badge]="a.statut === 'PUBLIE' ? 'Publiée' : 'Brouillon'" [badgeClass]="mStatutClass(a.statut)" [selected]="isSelected(a.id)" (tap)="openSheet(a)">
+          <p><i class="fa-solid fa-tag"></i><span>{{ a.categorie || 'Sans catégorie' }}</span></p>
+          <p><i class="fa-regular fa-calendar"></i><span>{{ a.date | date:'dd/MM/yyyy' }}</span></p>
+          <p><i class="fa-solid" [ngClass]="a.typeMedia === 'VIDEOS' ? 'fa-video' : 'fa-image'"></i><span>{{ a.typeMedia === 'VIDEOS' ? 'Vidéo' : 'Photo' }} · {{ a.mediaCount > 0 ? a.mediaCount + ' média(s)' : 'aucun média' }}</span></p>
+        </app-m-card>
+        <div *ngIf="mFilteredActivites.length === 0" class="m-empty">Aucune activité ne correspond à ces filtres</div>
+      </div>
+
+      <!-- Fiche d'actions : téléphone -->
+      <app-m-sheet [open]="!!sheet" [label]="'Actions pour ' + (sheet?.titre || '')" (closed)="closeSheet()">
+        <ng-container *ngIf="sheet">
+          <div *ngIf="mCover(sheet)" class="relative h-40 rounded-2xl overflow-hidden bg-gray-100 mb-4">
+            <img [src]="mCover(sheet)" alt="" class="w-full h-full object-cover" onerror="this.style.display='none'">
+            <div *ngIf="sheet.typeMedia === 'VIDEOS'" class="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div class="w-12 h-12 bg-white/30 backdrop-blur-md rounded-full flex items-center justify-center"><i class="fa-solid fa-play text-white ml-0.5"></i></div>
+            </div>
+          </div>
+          <div class="m-sheet-head">
+            <div class="m-sheet-avatar"><i class="fa-solid" [ngClass]="sheet.typeMedia === 'VIDEOS' ? 'fa-video' : 'fa-image'"></i></div>
+            <p class="m-sheet-title flex-1 min-w-0">{{ sheet.titre }}</p>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="mStatutClass(sheet.statut)">{{ sheet.statut === 'PUBLIE' ? 'Publiée' : 'Brouillon' }}</span>
+          </div>
+          <div class="m-sheet-info">
+            <p *ngIf="sheet.description" class="text-gray-700 whitespace-pre-line">{{ sheet.description }}</p>
+            <p><i class="fa-solid fa-tag"></i>{{ sheet.categorie || 'Sans catégorie' }}</p>
+            <p><i class="fa-regular fa-calendar"></i>{{ sheet.date | date:'dd/MM/yyyy' }}</p>
+            <p><i class="fa-solid" [ngClass]="sheet.typeMedia === 'VIDEOS' ? 'fa-video' : 'fa-image'"></i>{{ sheet.typeMedia === 'VIDEOS' ? 'Vidéo' : 'Photo' }} · {{ sheet.mediaCount > 0 ? sheet.mediaCount + ' média(s)' : 'aucun média' }}</p>
+            <p><i class="fa-solid fa-user"></i>Créé par Admin</p>
+          </div>
+          <div class="m-actions">
+            <button *ngIf="rbac.hasPermission('activities.update')" (click)="sheetAction('edit')" class="m-btn-primary"><i class="fa-solid fa-pen"></i> Modifier</button>
+            <a *ngIf="getFirstMedia(sheet)" [href]="getFirstMedia(sheet)" target="_blank" rel="noopener" class="m-btn-gray"><i class="fa-solid fa-eye"></i> Voir le média</a>
+            <div class="m-actions-2">
+              <button *ngIf="rbac.hasPermission('activities.update')" (click)="sheetAction('toggle')" [ngClass]="sheet.statut === 'PUBLIE' ? 'm-btn-amber' : 'm-btn-soft'">
+                <i class="fa-solid" [ngClass]="sheet.statut === 'PUBLIE' ? 'fa-pen' : 'fa-check-circle'"></i> {{ sheet.statut === 'PUBLIE' ? 'Brouillon' : 'Publier' }}
+              </button>
+              <button (click)="sheetAction('select')" class="m-btn-gray"><i class="fa-regular fa-square-check text-sm"></i> {{ isSelected(sheet.id) ? 'Désélectionner' : 'Sélectionner' }}</button>
+              <button (click)="sheetAction('delete')" class="m-btn-danger"><i class="fa-solid fa-trash text-sm"></i> Supprimer</button>
+            </div>
+          </div>
+        </ng-container>
+      </app-m-sheet>
+
+      <!-- Activities Grid (tablette et ordinateur) -->
+      <div *ngIf="!isLoading() && activites().length > 0" class="hidden md:grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
         <div *ngFor="let a of activites().slice(0, 3)" class="relative bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] overflow-hidden flex flex-col group hover:shadow-lg transition-all duration-300"
              [class.ring-2]="isSelected(a.id)" [class.ring-red-400]="isSelected(a.id)">
           <input type="checkbox" [checked]="isSelected(a.id)" (change)="toggleSelection(a.id)" class="absolute top-3 right-3 w-4 h-4 cursor-pointer accent-[#008d36] z-20">
@@ -187,8 +254,8 @@ import { PublicVisibilityComponent } from '../../../../shared/components/public-
         </div>
       </div>
 
-      <!-- Table View -->
-      <div *ngIf="!isLoading() && activites().length > 0" class="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex flex-col overflow-hidden">
+      <!-- Table View (tablette et ordinateur) -->
+      <div *ngIf="!isLoading() && activites().length > 0" class="hidden md:flex bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex-col overflow-hidden">
         <div class="p-5 border-b border-gray-50 flex items-center justify-between">
           <h3 class="font-bold text-gray-900">Liste des activités</h3>
         </div>
@@ -645,6 +712,67 @@ constructor(private adminData: AdminDataService, public rbac: RbacService, priva
           this.mediaError.set('Erreur de chargement');
         },
       });
+  }
+
+  /** Actualiser (téléphone) : vide le cache avant de recharger. */
+  refreshActivites() {
+    this.adminData.invalidate('activites');
+    this.loadActivites();
+  }
+
+  // === Téléphone : recherche, filtres, fiche d'actions ===
+  mSearch = '';
+  mFilterStatut = '';
+  mFilterType = '';
+  mFilterCategorie = '';
+  sheet: any = null;
+  readonly mStatutOptions = [
+    { value: 'PUBLIE', label: 'Publiée' },
+    { value: 'BROUILLON', label: 'Brouillon' },
+  ];
+  readonly mTypeOptions = [
+    { value: 'PHOTOS', label: 'Photos' },
+    { value: 'VIDEOS', label: 'Vidéos' },
+  ];
+
+  get mCategorieOptions() {
+    const cats = Array.from(new Set(this.activites().map((a: any) => a.categorie).filter(Boolean))).sort();
+    return cats.map((c) => ({ value: c, label: c }));
+  }
+
+  get mFilteredActivites(): any[] {
+    const q = this.mSearch.trim().toLowerCase();
+    return this.activites().filter((a: any) =>
+      (!this.mFilterStatut || (this.mFilterStatut === 'PUBLIE' ? a.statut === 'PUBLIE' : a.statut !== 'PUBLIE')) &&
+      (!this.mFilterType || a.typeMedia === this.mFilterType) &&
+      (!this.mFilterCategorie || a.categorie === this.mFilterCategorie) &&
+      (!q || [a.titre, a.description, a.categorie].some((v) => String(v || '').toLowerCase().includes(q))));
+  }
+
+  /** Image de couverture (photo, ou vignette de la vidéo). */
+  mCover(a: any): string | null {
+    const first = this.getFirstMedia(a);
+    if (!first) return null;
+    if (a.typeMedia !== 'VIDEOS') return first;
+    const thumb = this.getVideoThumbnail(first);
+    return thumb && thumb !== first ? thumb : null; // pas de vignette possible : icône à la place
+  }
+
+  mStatutClass(statut: string): string {
+    return statut === 'PUBLIE' ? 'bg-[#e6f3eb] text-[#008d36]' : 'bg-orange-100 text-orange-600';
+  }
+
+  mResetFilters() { this.mSearch = ''; this.mFilterStatut = ''; this.mFilterType = ''; this.mFilterCategorie = ''; this.cdr.markForCheck(); }
+  openSheet(a: any) { this.sheet = a; this.cdr.markForCheck(); }
+  closeSheet() { this.sheet = null; this.cdr.markForCheck(); }
+  sheetAction(type: 'edit' | 'toggle' | 'select' | 'delete') {
+    const a = this.sheet;
+    this.closeSheet();
+    if (!a) return;
+    if (type === 'edit') this.openEditModal(a);
+    else if (type === 'toggle') this.toggleStatus(a);
+    else if (type === 'select') this.toggleSelection(a.id);
+    else this.deleteActivite(a.id);
   }
 
   getFirstMedia(a: any): string | null {
