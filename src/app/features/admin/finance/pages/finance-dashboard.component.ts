@@ -11,18 +11,24 @@ import { FinanceDashboardService, FinancialDashboardData } from '../../../../cor
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6 animate-fade-in-up">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-2xl font-bold text-gray-900">Tableau de bord financier</h2>
-          <p class="text-gray-500 text-sm mt-1">Vue d'ensemble des comptes, cotisations et mouvements récents</p>
+      <!-- Header -->
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+        <div class="flex items-center gap-4 min-w-0">
+          <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-chart-pie text-[#008d36] text-2xl"></i>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-2xl font-black text-gray-900 tracking-tight">Tableau de bord financier</h2>
+            <p class="text-[13px] text-gray-500 font-medium mt-0.5">Vue d'ensemble des comptes, cotisations et mouvements récents</p>
+          </div>
         </div>
-        
-        <div class="flex gap-3">
-          <button *appHasPermission="'finance.expenses.create'" routerLink="/admin/finance/expenses" class="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors shadow-sm">
-            Saisir une dépense
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button *appHasPermission="'finance.expenses.create'" routerLink="/admin/finance/expenses" class="flex items-center gap-2 px-5 py-2.5 bg-white border border-gray-200 text-[#022c16] text-sm font-bold rounded-xl hover:bg-gray-50 transition-colors shadow-sm whitespace-nowrap">
+            <i class="fa-solid fa-file-invoice-dollar text-[#008d36]"></i> Saisir une dépense
           </button>
-          <button *appHasPermission="'finance.payments.create'" routerLink="/admin/finance/manual-payments" class="px-4 py-2 bg-[#022c16] text-white rounded-lg text-sm font-medium hover:bg-[#011a0d] transition-colors shadow-sm">
-            Nouveau Paiement
+          <button *appHasPermission="'finance.payments.create'" routerLink="/admin/finance/manual-payments" class="px-5 py-2.5 bg-[#022c16] text-white rounded-xl text-sm font-bold shadow-sm hover:bg-[#008d36] transition-colors flex items-center gap-2 whitespace-nowrap">
+            <i class="fa-solid fa-plus"></i> Nouveau Paiement
           </button>
         </div>
       </div>

@@ -39,21 +39,26 @@ interface SuperAdminTerrain {
         (cancel)="showConfirmDialog = false">
       </app-confirm-dialog>
       <!-- Header -->
-      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 class="text-2xl font-bold text-gray-900 flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center">
-              <i class="fa-solid fa-user-tie text-amber-500 text-lg"></i>
-            </div>
-            Admins Terrain
-          </h1>
-          <p class="text-sm text-gray-500 mt-1">Gérez les Super Administrateurs qui gèrent les agents de terrain.</p>
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+        <div class="flex items-center gap-4 min-w-0">
+          <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-user-tie text-[#008d36] text-2xl"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-2xl font-black text-gray-900 tracking-tight">Admins Terrain</h1>
+            <p class="text-[13px] text-gray-500 font-medium mt-0.5">Gérez les Super Administrateurs qui gèrent les agents de terrain.</p>
+          </div>
         </div>
-        <button (click)="showCreateModal = true"
-                class="flex items-center gap-2 px-5 py-2.5 bg-[#022c16] text-white font-bold text-sm rounded-xl hover:bg-[#034a28] transition-all shadow-sm">
-          <i class="fa-solid fa-user-plus"></i>
-          Créer un Admin
-        </button>
+        <div class="flex flex-wrap items-center gap-3">
+          <button (click)="loadAdmins()" class="flex items-center gap-2 px-5 py-2.5 bg-white border border-gray-200 text-[#022c16] text-sm font-bold rounded-xl hover:bg-gray-50 transition-colors shadow-sm">
+            <i [class]="isLoading ? 'fa-solid fa-circle-notch fa-spin text-[#008d36]' : 'fa-solid fa-rotate text-[#008d36]'"></i> Actualiser
+          </button>
+          <button (click)="showCreateModal = true"
+                  class="px-5 py-2.5 bg-[#022c16] text-white rounded-xl text-sm font-bold shadow-sm hover:bg-[#008d36] transition-colors flex items-center gap-2">
+            <i class="fa-solid fa-user-plus"></i>
+            Créer un Admin
+          </button>
+        </div>
       </div>
 
       <!-- Stats -->

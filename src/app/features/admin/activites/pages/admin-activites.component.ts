@@ -34,19 +34,24 @@ import { CategoryPickerComponent } from '../../../../shared/components/category-
   template: `
     <div class="animate-fade-in-up max-w-[1600px] mx-auto">
       <!-- Header -->
-      <div class="flex items-center justify-between mb-8">
-        <div class="flex items-center gap-4">
-          <div class="w-12 h-12 rounded-xl bg-[#e6f3eb] flex items-center justify-center">
-            <i class="fa-regular fa-calendar text-[#008d36] text-xl"></i>
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+        <div class="flex items-center gap-4 min-w-0">
+          <div class="w-14 h-14 rounded-2xl bg-[#e6f3eb] flex items-center justify-center shrink-0">
+            <i class="fa-regular fa-calendar text-[#008d36] text-2xl"></i>
           </div>
-          <div>
+          <div class="min-w-0">
             <h2 class="text-2xl font-black text-gray-900 tracking-tight">Activités</h2>
-            <p class="text-sm font-medium text-gray-500">{{ total() }} activité(s) enregistrée(s)</p>
+            <p class="text-[13px] text-gray-500 font-medium mt-0.5">{{ total() }} activité(s) enregistrée(s)</p>
           </div>
         </div>
-        <button *ngIf="rbac.hasPermission('activities.create')" (click)="openCreateModal()" class="bg-[#022c16] text-white text-sm font-bold px-5 py-2.5 rounded-xl flex items-center gap-2 hover:bg-[#008d36] transition-colors shadow-sm">
-          <i class="fa-solid fa-plus"></i> Nouvelle activité
-        </button>
+        <div class="flex flex-wrap items-center gap-3">
+          <button (click)="loadActivites()" class="flex items-center gap-2 px-5 py-2.5 bg-white border border-gray-200 text-[#022c16] text-sm font-bold rounded-xl hover:bg-gray-50 transition-colors shadow-sm">
+            <i [class]="isLoading() ? 'fa-solid fa-circle-notch fa-spin text-[#008d36]' : 'fa-solid fa-rotate text-[#008d36]'"></i> Actualiser
+          </button>
+          <button *ngIf="rbac.hasPermission('activities.create')" (click)="openCreateModal()" class="px-5 py-2.5 bg-[#022c16] text-white rounded-xl text-sm font-bold shadow-sm hover:bg-[#008d36] transition-colors flex items-center gap-2">
+            <i class="fa-solid fa-plus"></i> Nouvelle activité
+          </button>
+        </div>
       </div>
 
       <!-- Stats Cards -->
@@ -256,7 +261,7 @@ import { CategoryPickerComponent } from '../../../../shared/components/category-
         </div>
         
         <!-- Pagination (Mock for UI) -->
-        <div class="p-4 border-t border-gray-50 flex items-center justify-between bg-gray-50/30">
+        <div class="p-4 border-t border-gray-50 flex flex-wrap items-center justify-between gap-3 bg-gray-50/30">
           <span class="text-xs font-medium text-gray-500">Affichage de 1 à {{ activites().length > 10 ? 10 : activites().length }} sur {{ total() }} résultats</span>
           <div class="flex items-center gap-4">
             <div class="flex items-center gap-1">
