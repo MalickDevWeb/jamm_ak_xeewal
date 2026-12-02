@@ -288,7 +288,7 @@ import { CategoryPickerComponent } from '../../../../shared/components/category-
             <div class="sm:hidden absolute left-1/2 -translate-x-1/2 top-2 w-10 h-1.5 rounded-full bg-gray-200" aria-hidden="true"></div>
             <h3 class="font-black text-lg sm:text-xl text-gray-900 flex items-center gap-3 min-w-0">
               <div class="w-10 h-10 rounded-xl bg-[#e6f3eb] flex items-center justify-center">
-                 <i class="fa-solid" [class.fa-plus]="isCreating()" [class.fa-pen]="!isCreating()" class="text-[#008d36]"></i>
+                 <i class="fa-solid text-[#008d36]" [class.fa-plus]="isCreating()" [class.fa-pen]="!isCreating()"></i>
               </div>
               {{ isCreating() ? 'Nouvelle activité' : "Modifier l'activité" }}
             </h3>
