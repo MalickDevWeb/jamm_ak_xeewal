@@ -148,8 +148,17 @@ export class AdminDataService {
     });
   }
 
+  /** Dernières entrées du journal d'audit, lues avec le jeton de la console super admin. */
+  maintenanceGetAudit(token: string, params: { limit?: number; category?: string } = {}): Observable<any> {
+    const q = new URLSearchParams({ limit: String(params.limit || 20), page: '1' });
+    if (params.category && params.category !== 'ALL') q.set('category', params.category);
+    return this.http.get(`${this.apiUrl}/audit?${q.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  }
+
   maintenanceDeleteConfigKey(token: string, key: string): Observable<any> {
-    return this.http.delete(`${this.apiUrl}/maintenance_sat/config?key=${key}`, {
+    return this.http.delete(`${this.apiUrl}/maintenance_sat/config?key=${encodeURIComponent(key)}`, {
       headers: { Authorization: `Bearer ${token}` }
     });
   }
