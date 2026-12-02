@@ -24,11 +24,13 @@ import { CloudinaryUploadService } from '../../../../core/services/cloudinary-up
 import { BackgroundSaveService, BackgroundFile, BackgroundJob } from '../../../../core/services/background-save.service';
 import { environment } from '../../../../../environments/environment';
 
+import { CategoryPickerComponent } from '../../../../shared/components/category-picker/category-picker.component';
+
 @Component({
   selector: 'app-admin-activites',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, ConfirmDialogComponent, BulkActionsBarComponent],
+  imports: [CommonModule, FormsModule, ConfirmDialogComponent, BulkActionsBarComponent, CategoryPickerComponent],
   template: `
     <div class="animate-fade-in-up max-w-[1600px] mx-auto">
       <!-- Header -->
@@ -275,23 +277,28 @@ import { environment } from '../../../../../environments/environment';
       </div>
 
       <!-- Modal: Créer / Modifier -->
-      <div *ngIf="showModal()" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-3xl w-full max-w-xl shadow-2xl animate-fade-in-up my-4 overflow-hidden">
+      <!-- Fenêtre : feuille en bas sur téléphone, centrée sur ordinateur ; jamais plus haute que l'écran
+           (en-tête et boutons fixes, seul le contenu défile) -->
+      <div *ngIf="showModal()" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-end sm:items-center justify-center sm:p-4"
+           role="dialog" aria-modal="true" [attr.aria-label]="isCreating() ? 'Nouvelle activité' : 'Modifier l’activité'">
+        <div class="relative bg-white w-full sm:max-w-xl shadow-2xl animate-fade-in-up rounded-t-3xl sm:rounded-3xl flex flex-col max-h-[92dvh] sm:max-h-[90vh] overflow-hidden"
+             (click)="$event.stopPropagation()">
           <!-- Modal Header -->
-          <div class="px-6 py-5 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
-            <h3 class="font-black text-xl text-gray-900 flex items-center gap-3">
+          <div class="shrink-0 px-5 py-4 sm:px-6 sm:py-5 border-b border-gray-100 flex items-center justify-between gap-3 bg-gray-50/50">
+            <div class="sm:hidden absolute left-1/2 -translate-x-1/2 top-2 w-10 h-1.5 rounded-full bg-gray-200" aria-hidden="true"></div>
+            <h3 class="font-black text-lg sm:text-xl text-gray-900 flex items-center gap-3 min-w-0">
               <div class="w-10 h-10 rounded-xl bg-[#e6f3eb] flex items-center justify-center">
                  <i class="fa-solid" [class.fa-plus]="isCreating()" [class.fa-pen]="!isCreating()" class="text-[#008d36]"></i>
               </div>
               {{ isCreating() ? 'Nouvelle activité' : "Modifier l'activité" }}
             </h3>
-            <button (click)="closeModal()" class="text-gray-400 hover:text-gray-600 w-8 h-8 flex items-center justify-center rounded-xl hover:bg-gray-100 transition-colors">
+            <button (click)="closeModal()" aria-label="Fermer" class="shrink-0 text-gray-400 hover:text-gray-600 w-9 h-9 flex items-center justify-center rounded-xl hover:bg-gray-100 transition-colors">
               <i class="fa-solid fa-xmark text-lg"></i>
             </button>
           </div>
 
-          <!-- Modal Body -->
-          <div class="p-6 space-y-5">
+          <!-- Modal Body (seule partie qui défile) -->
+          <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5">
             <!-- Titre -->
             <div>
               <label class="block text-[13px] font-bold text-gray-700 mb-1.5">Titre <span class="text-red-500">*</span></label>
@@ -304,12 +311,12 @@ import { environment } from '../../../../../environments/environment';
               <textarea [(ngModel)]="formData.description" rows="4" placeholder="Décrivez l'activité en détail..." class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 focus:border-[#022c16] focus:ring-1 focus:ring-[#022c16] transition-all outline-none resize-none"></textarea>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                <div>
-                 <label class="block text-[13px] font-bold text-gray-700 mb-1.5">Catégorie</label>
-                 <select [(ngModel)]="formData.categorie" class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 focus:border-[#022c16] focus:ring-1 focus:ring-[#022c16] transition-all outline-none appearance-none cursor-pointer">
-                    <option *ngFor="let c of categories(); trackBy: trackByOption" [value]="c.value">{{ c.label }}</option>
-                 </select>
+                 <label for="activite-categorie" class="block text-[13px] font-bold text-gray-700 mb-1.5">Catégorie <span class="text-red-500">*</span></label>
+                 <!-- Liste gérée dans « Quartiers & Catégories » ; « + Nouvelle » crée une catégorie sans quitter le formulaire -->
+                 <app-category-picker type="categorie_activite" inputId="activite-categorie" emptyLabel="Choisir une catégorie"
+                   [(value)]="formData.categorie" [canCreate]="canCreateCategory" (loaded)="categories.set($any($event))"></app-category-picker>
                </div>
                <div>
                  <label class="block text-[13px] font-bold text-gray-700 mb-1.5">Date</label>
@@ -332,8 +339,8 @@ import { environment } from '../../../../../environments/environment';
               </label>
 
               <!-- New Media Preview Grid -->
-              <div *ngIf="mediaFiles().length > 0" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mt-4">
-                <div *ngFor="let media of mediaFiles(); let i = index" class="relative group rounded-xl overflow-hidden border border-gray-200 bg-gray-100 h-24">
+              <div *ngIf="mediaFiles().length > 0" class="grid grid-cols-3 sm:grid-cols-4 gap-3 mt-4">
+                <div *ngFor="let media of mediaFiles(); let i = index" class="relative group rounded-xl overflow-hidden border border-gray-200 bg-gray-100 aspect-square">
                   <img *ngIf="media.type === 'PHOTOS'" [src]="media.previewUrl" class="w-full h-full object-cover" />
                   <video *ngIf="media.type === 'VIDEOS'" [src]="media.previewUrl" class="w-full h-full object-cover" muted></video>
                   <div class="absolute top-1.5 right-1.5">
@@ -350,8 +357,8 @@ import { environment } from '../../../../../environments/environment';
               <!-- Existing media (edit mode) -->
               <div *ngIf="!isCreating() && existingMediaUrls().length > 0" class="mt-4">
                 <p class="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-2">Médias existants</p>
-                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-                  <div *ngFor="let url of existingMediaUrls(); let i = index" class="relative group rounded-xl overflow-hidden border border-gray-200 bg-gray-100 h-24">
+                <div class="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                  <div *ngFor="let url of existingMediaUrls(); let i = index" class="relative group rounded-xl overflow-hidden border border-gray-200 bg-gray-100 aspect-square">
                     <img *ngIf="!url.match('\\\\.(mp4|webm|mov|avi)($|\\\\?)')" [src]="url" class="w-full h-full object-cover" />
                     <video *ngIf="url.match('\\\\.(mp4|webm|mov|avi)($|\\\\?)') || url.includes('/video/upload')" [src]="url" class="w-full h-full object-cover" muted></video>
                     <div class="absolute top-1.5 right-1.5">
@@ -369,12 +376,12 @@ import { environment } from '../../../../../environments/environment';
             </div>
           </div>
 
-          <!-- Modal Footer -->
-          <div class="px-6 py-4 border-t border-gray-100 flex justify-end gap-3 bg-gray-50/50">
-            <button (click)="closeModal()" class="px-5 py-2.5 text-sm font-bold text-gray-600 bg-white border border-gray-200 hover:bg-gray-50 rounded-xl transition-colors shadow-sm">
+          <!-- Modal Footer (toujours visible) -->
+          <div class="shrink-0 px-5 sm:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:py-4 border-t border-gray-100 flex justify-end gap-3 bg-white sm:bg-gray-50/50">
+            <button (click)="closeModal()" class="flex-1 sm:flex-none px-5 py-3 sm:py-2.5 text-sm font-bold text-gray-600 bg-white border border-gray-200 hover:bg-gray-50 rounded-xl transition-colors shadow-sm">
               Annuler
             </button>
-            <button (click)="submitForm()" [disabled]="!formData.titre" class="px-6 py-2.5 text-sm font-bold text-white bg-[#022c16] hover:bg-[#008d36] rounded-xl shadow-sm transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+            <button (click)="submitForm()" [disabled]="!formData.titre" class="flex-1 sm:flex-none justify-center px-6 py-3 sm:py-2.5 text-sm font-bold text-white bg-[#022c16] hover:bg-[#008d36] rounded-xl shadow-sm transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
               <span class="flex items-center gap-2">
                 <i class="fa-solid" [class.fa-plus]="isCreating()" [class.fa-save]="!isCreating()"></i>
                 {{ isCreating() ? 'Créer' : 'Enregistrer' }}
@@ -522,6 +529,11 @@ export class AdminactivitesComponent implements OnInit {
 
   bulkDeleteAll() {
     this.openConfirm('Supprimer TOUS les activite(s) ?', 'ATTENTION: Cette action supprimera TOUS les activite(s) de la base.', 'bulk_delete_all');
+  }
+
+  /** Peut créer une catégorie depuis le formulaire (droit sur les activités ou sur les paramètres). */
+  get canCreateCategory(): boolean {
+    return ['activities.create', 'activities.update', 'settings.update'].some((p) => this.rbac.hasPermission(p));
   }
 
 constructor(private adminData: AdminDataService, public rbac: RbacService, private cloudinaryUpload: CloudinaryUploadService, private http: HttpClient) {}

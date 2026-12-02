@@ -5,6 +5,7 @@ import {
 import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
 import { Subject, filter, takeUntil } from 'rxjs';
 import { AppUpdateService } from './core/services/app-update.service';
+import { DateInputGuardService } from './core/services/date-input-guard.service';
 import { PwaInstallBannerComponent } from './shared/components/pwa-install-banner/pwa-install-banner.component';
 import { PushNotificationPromptComponent } from './shared/components/push-notification-prompt/push-notification-prompt.component';
 @Component({
@@ -20,7 +21,9 @@ export class AppComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
   private revealObserver: IntersectionObserver | null = null;
 
-  constructor(private router: Router, private appUpdate: AppUpdateService) {
+  constructor(private router: Router, private appUpdate: AppUpdateService, dateGuard: DateInputGuardService) {
+    // Dates impossibles (31/11…) refusées dans tous les formulaires de l'application
+    dateGuard.install();
     // Remplacement global des alert() natifs par de beaux toasts
     this.overrideNativeAlert();
     // Après un déploiement : recharge la page demandée si son code n'est plus disponible,
