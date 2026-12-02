@@ -19,8 +19,114 @@ import {
   imports: [CommonModule, FormsModule, RouterModule],
   template: `
     <div class="animate-fade-in-up max-w-[1600px] mx-auto pb-16">
+      <!-- ===== Téléphone : en-tête, indicateurs et filtres (maquette mobile) ===== -->
+      <div class="md:hidden">
+        <div class="relative overflow-hidden bg-white rounded-3xl border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.04)] p-4 mb-4">
+          <div class="absolute -right-8 -top-10 w-32 h-32 rounded-full bg-emerald-100/60"></div>
+          <div class="relative flex items-start gap-3">
+            <div class="w-14 h-14 rounded-2xl bg-slate-900 flex items-center justify-center shrink-0 shadow-md shadow-slate-900/20">
+              <i class="fa-solid fa-shield-halved text-2xl text-emerald-400"></i>
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-[17px] font-black text-gray-900 leading-tight">Journal d'Audit &amp; Traçabilité</h1>
+              <p class="text-[12px] text-gray-500 mt-0.5">Historique inaltérable de toutes les opérations</p>
+            </div>
+          </div>
+          <div class="relative flex items-center gap-2 mt-3 pl-[68px]">
+            <button (click)="refreshLogs()" [disabled]="isLoading" class="flex items-center gap-2 px-3.5 py-2 bg-gray-100 text-gray-700 text-xs font-bold rounded-xl disabled:opacity-50">
+              <i class="fa-solid fa-rotate text-xs" [class.fa-spin]="isLoading"></i> Actualiser
+            </button>
+            <button (click)="exportCsv()" [disabled]="isLoading || logs.length === 0" class="flex items-center gap-2 px-3.5 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl shadow-sm disabled:opacity-50">
+              <i class="fa-solid fa-file-csv text-sm"></i> Exporter CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <button type="button" (click)="setSeverityFilter('CRITICAL')" class="text-left rounded-2xl p-3.5 border transition"
+            [ngClass]="selectedSeverity === 'CRITICAL' ? 'bg-red-50 border-red-400 ring-2 ring-red-400/20' : 'bg-red-50/60 border-red-200'">
+            <div class="flex items-start justify-between">
+              <i class="fa-solid fa-triangle-exclamation text-red-600 text-lg"></i>
+              <span class="w-7 h-7 rounded-full bg-red-100 text-red-600 flex items-center justify-center"><i class="fa-solid fa-chevron-right text-[10px]"></i></span>
+            </div>
+            <p class="text-2xl font-black text-gray-900 mt-1">{{ stats.criticalCount | number }}</p>
+            <p class="text-[11px] text-gray-600 leading-tight">Purges, déclassements &amp; droits</p>
+          </button>
+          <button type="button" (click)="setSeverityFilter('HIGH')" class="text-left rounded-2xl p-3.5 border transition"
+            [ngClass]="selectedSeverity === 'HIGH' ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-400/20' : 'bg-amber-50/50 border-amber-200'">
+            <div class="flex items-start justify-between">
+              <span class="w-7 h-7 rounded-lg bg-amber-400 text-white flex items-center justify-center"><i class="fa-solid fa-star text-xs"></i></span>
+              <span class="w-7 h-7 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-chevron-right text-[10px]"></i></span>
+            </div>
+            <p class="text-2xl font-black text-gray-900 mt-1">{{ stats.highCount | number }}</p>
+            <p class="text-[11px] text-gray-600 leading-tight">Validations manuelles &amp; profils</p>
+          </button>
+          <button type="button" (click)="setCategoryFilter('FINANCE')" class="text-left rounded-2xl p-3.5 border bg-white transition"
+            [ngClass]="selectedCategory === 'FINANCE' ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-gray-200'">
+            <div class="flex items-start justify-between">
+              <i class="fa-solid fa-money-bill-wave text-emerald-600 text-lg"></i>
+              <span class="w-7 h-7 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-chevron-right text-[10px]"></i></span>
+            </div>
+            <p class="text-2xl font-black text-gray-900 mt-1">{{ stats.financeCount | number }}</p>
+            <p class="text-[11px] text-gray-600 leading-tight">Décaissements, cotisations &amp; soldes</p>
+          </button>
+          <button type="button" (click)="resetFilters()" class="text-left rounded-2xl p-3.5 border transition"
+            [ngClass]="selectedCategory === 'ALL' && selectedSeverity === 'ALL' ? 'bg-teal-50 border-teal-400 ring-2 ring-teal-400/20' : 'bg-teal-50/50 border-teal-200'">
+            <div class="flex items-start justify-between">
+              <i class="fa-solid fa-chart-simple text-emerald-600 text-lg"></i>
+              <span class="w-7 h-7 rounded-full bg-teal-100 text-teal-700 flex items-center justify-center"><i class="fa-solid fa-chevron-right text-[10px]"></i></span>
+            </div>
+            <p class="text-2xl font-black text-gray-900 mt-1">{{ stats.total | number }}</p>
+            <p class="text-[11px] text-gray-600 leading-tight">Toutes les actions tracées</p>
+          </button>
+        </div>
+
+        <p class="text-[14px] font-black text-gray-900 mb-2 flex items-center gap-2"><i class="fa-solid fa-table-cells-large text-emerald-600"></i> Catégories :</p>
+        <div class="flex gap-2 overflow-x-auto pb-1 mb-3 -mx-1 px-1">
+          <button *ngFor="let cat of categoryTabs" (click)="setCategoryFilter(cat.id)"
+            class="shrink-0 px-3.5 py-2 rounded-full text-[12px] font-bold flex items-center gap-1.5 leading-tight transition"
+            [ngClass]="selectedCategory === cat.id ? 'bg-emerald-800 text-white shadow-sm' : 'bg-gray-100 text-gray-700'">
+            <i [class]="cat.icon"></i> {{ cat.label }}
+          </button>
+        </div>
+
+        <div class="relative mb-3">
+          <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+          <input type="search" [(ngModel)]="searchTerm" (ngModelChange)="onSearchChange($event)" placeholder="Rechercher prénom, nom, profil..." aria-label="Rechercher dans le journal"
+            class="w-full pl-10 pr-4 py-3 bg-white border border-gray-100 rounded-2xl text-[13px] text-gray-800 shadow-[0_2px_10px_rgba(0,0,0,0.03)] focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <label class="relative bg-white border border-gray-100 rounded-2xl pl-9 pr-2 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex items-center">
+            <i class="fa-regular fa-calendar-days absolute left-3 text-gray-500 text-sm"></i>
+            <select [(ngModel)]="selectedSeverity" (change)="onFilterChange()" aria-label="Niveau de gravité" class="w-full bg-transparent text-[12px] font-semibold text-gray-700 focus:outline-none">
+              <option value="ALL">Gravité (Tous)</option>
+              <option value="CRITICAL">Critique</option>
+              <option value="HIGH">Élevé</option>
+              <option value="MEDIUM">Moyen</option>
+              <option value="INFO">Info</option>
+            </select>
+          </label>
+          <label class="relative bg-white border border-gray-100 rounded-2xl pl-9 pr-2 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex items-center">
+            <i class="fa-regular fa-calendar absolute left-3 text-gray-500 text-sm"></i>
+            <input type="date" [(ngModel)]="startDate" (change)="onFilterChange()" aria-label="À partir du" class="w-full bg-transparent text-[12px] font-semibold text-gray-700 focus:outline-none" />
+          </label>
+        </div>
+        <button (click)="hasActiveFilters ? resetFilters() : onFilterChange()" class="w-full py-3 rounded-2xl font-bold text-[14px] flex items-center justify-center gap-2 mb-3 border"
+          [ngClass]="hasActiveFilters ? 'bg-red-50 text-red-600 border-red-100' : 'bg-emerald-50 text-emerald-700 border-emerald-100'">
+          <i class="fa-solid" [ngClass]="hasActiveFilters ? 'fa-filter-circle-xmark' : 'fa-filter'"></i>
+          {{ hasActiveFilters ? 'Effacer les filtres' : 'Filtrer' }}
+        </button>
+        <div class="flex justify-center mb-4">
+          <div class="inline-flex items-center gap-2 bg-white border border-gray-100 rounded-full px-3 py-1.5 text-[11px] text-gray-600 shadow-sm">
+            <i class="fa-solid fa-lock text-emerald-600 text-[10px]"></i>
+            Affichage de <b class="text-gray-900">{{ logs.length }}</b> sur <b class="text-gray-900">{{ totalLogs }}</b> actions
+            <span class="text-gray-300">|</span>
+            <span class="text-emerald-700 font-semibold flex items-center gap-1"><i class="fa-solid fa-rotate text-[10px]"></i> Registre sécurisé</span>
+          </div>
+        </div>
+      </div>
       <!-- Top Banner / Header -->
-      <div class="flex flex-col xl:flex-row items-start xl:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+      <div class="hidden md:flex flex-col xl:flex-row items-start xl:items-center justify-between mb-8 gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
         <div class="flex items-center gap-4 min-w-0">
           <div class="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-md shadow-slate-900/10">
             <i class="fa-solid fa-shield-halved text-2xl text-emerald-400"></i>
@@ -64,7 +170,7 @@ import {
       </div>
 
       <!-- KPI Overview Cards -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+      <div class="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
         <!-- Critical KPI -->
         <div 
           (click)="setSeverityFilter('CRITICAL')"
@@ -147,7 +253,7 @@ import {
       </div>
 
       <!-- Filters & Search Toolbar -->
-      <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] mb-8 space-y-5">
+      <div class="hidden md:block bg-white rounded-2xl p-6 border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] mb-8 space-y-5">
         <!-- Row 1: Category Tabs -->
         <div class="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-5">
           <div class="flex flex-wrap items-center gap-2">
@@ -234,9 +340,9 @@ import {
       </div>
 
       <!-- Audit Logs Table Section -->
-      <div class="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] overflow-hidden">
+      <div class="md:bg-white md:rounded-2xl md:border md:border-gray-100 md:shadow-[0_2px_10px_rgba(0,0,0,0.02)] overflow-hidden">
         <!-- Table Header Status -->
-        <div class="p-4 sm:px-6 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+        <div class="hidden md:flex p-4 sm:px-6 border-b border-gray-100 items-center justify-between bg-gray-50/50">
           <div class="text-xs font-bold text-gray-500 flex items-center gap-2">
             <span>Affichage de <span class="text-gray-900 font-extrabold">{{ logs.length }}</span> sur <span class="text-gray-900 font-extrabold">{{ totalLogs }}</span> actions</span>
             <span class="text-gray-300">•</span>
@@ -272,8 +378,39 @@ import {
           </button>
         </div>
 
+        <!-- Téléphone : événements en cartes -->
+        <div *ngIf="!isLoading && logs.length > 0" class="md:hidden space-y-3">
+          <button *ngFor="let log of logs; trackBy: trackByLogId" type="button" (click)="openInspectionModal(log)"
+            class="w-full text-left bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-4 active:bg-gray-50 transition">
+            <div class="flex items-start gap-3">
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center text-xs font-black shrink-0 text-white"
+                [ngClass]="getActorAvatarColor(log.actorName || log.actorEmail || log.actorId)">
+                {{ getActorInitials(log.actorName || log.actorEmail || log.actorId) }}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-start justify-between gap-2">
+                  <p class="font-black text-gray-900 text-[14px] leading-tight break-words">{{ formatActionName(log.action) }}</p>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase border shrink-0" [ngClass]="getSeverityBadgeClass(log.severity)">
+                    <span class="w-1.5 h-1.5 rounded-full" [ngClass]="getSeverityDotClass(log.severity)"></span>{{ log.severity }}
+                  </span>
+                </div>
+                <p class="text-[12px] text-gray-700 mt-1">
+                  <b>{{ log.actorPrenom || splitActorName(log.actorName).prenom }} {{ log.actorNom || splitActorName(log.actorName).nom }}</b>
+                  <span class="text-gray-400"> · {{ log.actorProfile || 'Super Administrateur' }}</span>
+                </p>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[11px] text-gray-500">
+                  <span class="flex items-center gap-1"><i [class]="getCategoryIcon(log.category)"></i>{{ getCategoryLabel(log.category) }}</span>
+                  <span class="flex items-center gap-1"><i class="fa-regular fa-clock text-[10px]"></i>{{ log.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
+                  <span *ngIf="log.metadata?.['amount']" class="flex items-center gap-1 font-bold text-emerald-700"><i class="fa-solid fa-coins text-[10px]"></i>{{ log.metadata?.['amount'] | number }} FCFA</span>
+                </div>
+              </div>
+              <i class="fa-solid fa-chevron-right text-gray-300 text-xs mt-1 shrink-0"></i>
+            </div>
+          </button>
+        </div>
+
         <!-- Table View -->
-        <div *ngIf="!isLoading && logs.length > 0" class="overflow-x-auto">
+        <div *ngIf="!isLoading && logs.length > 0" class="hidden md:block overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead>
               <tr class="border-b border-gray-100 bg-gray-50/70 text-[11px] font-bold text-gray-500 uppercase tracking-wider">
@@ -420,7 +557,7 @@ import {
         </div>
 
         <!-- Pagination Controls -->
-        <div *ngIf="totalPages > 1" class="p-4 sm:px-6 border-t border-gray-100 flex flex-wrap items-center justify-between gap-4 bg-gray-50/40">
+        <div *ngIf="totalPages > 1" class="p-4 sm:px-6 mt-3 md:mt-0 md:border-t border-gray-100 flex flex-wrap items-center justify-between gap-3 md:bg-gray-50/40">
           <button
             (click)="goToPage(currentPage - 1)"
             [disabled]="currentPage === 1"

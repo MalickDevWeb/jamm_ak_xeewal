@@ -19,13 +19,88 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
   imports: [CommonModule, FormsModule, ConfirmDialogComponent, AlertPopupComponent, BulkActionsBarComponent],
   template: `
 <div class="animate-fade-in-up max-w-[1600px] mx-auto">
-  <!-- Page Header -->
-  <div class="flex items-center justify-between mb-8">
-    <div>
-      <h2 class="text-[28px] font-black text-gray-900 tracking-tight">Adhérents</h2>
+  <!-- ===== Téléphone : en-tête, statistiques, recherche et filtres (maquette mobile) ===== -->
+  <div class="md:hidden">
+    <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#e6f3eb] to-[#f3faf5] border border-[#d1e8d9] p-5 mb-4 flex items-center gap-4">
+      <div class="absolute -right-6 -bottom-8 w-28 h-28 rounded-full bg-[#008d36]/15"></div>
+      <div class="absolute -right-2 -top-10 w-24 h-24 rounded-full bg-white/60"></div>
+      <i class="fa-solid fa-users text-[#008d36] text-4xl relative shrink-0"></i>
+      <div class="relative min-w-0 flex-1">
+        <h2 class="text-[26px] font-black text-gray-900 leading-tight">Adhérents</h2>
+        <p class="text-[13px] text-gray-600">Gérez facilement tous les adhérents</p>
+      </div>
+      <button (click)="refreshData(true)" [disabled]="isLoading" aria-label="Actualiser la liste" class="relative w-9 h-9 rounded-full bg-white/80 text-gray-600 flex items-center justify-center shrink-0 disabled:opacity-50">
+        <i class="fa-solid fa-arrows-rotate text-xs" [class.fa-spin]="isLoading"></i>
+      </button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 mb-4">
+      <div class="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-3 flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0"><i class="fa-solid fa-users text-[#008d36]"></i></div>
+        <div class="min-w-0"><p class="text-xl font-black text-gray-900 leading-none">{{ total }}</p><p class="text-[11px] text-gray-500 mt-1 truncate">Total adhérents</p></div>
+      </div>
+      <div class="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-3 flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-full bg-blue-50 flex items-center justify-center shrink-0"><i class="fa-regular fa-calendar-check text-blue-600"></i></div>
+        <div class="min-w-0"><p class="text-xl font-black text-gray-900 leading-none">{{ stats.thisMonth }}</p><p class="text-[11px] text-gray-500 mt-1 truncate">Nouveaux ce mois</p></div>
+      </div>
+      <div class="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-3 flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-full bg-orange-50 flex items-center justify-center shrink-0"><i class="fa-solid fa-location-dot text-orange-500"></i></div>
+        <div class="min-w-0"><p class="text-xl font-black text-gray-900 leading-none">{{ stats.quartiers }}</p><p class="text-[11px] text-gray-500 mt-1 truncate">Quartiers</p></div>
+      </div>
+      <div class="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-3 flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-full bg-violet-50 flex items-center justify-center shrink-0"><i class="fa-regular fa-id-card text-violet-600"></i></div>
+        <div class="min-w-0"><p class="text-xl font-black text-gray-900 leading-none">{{ stats.pieces }}</p><p class="text-[11px] text-gray-500 mt-1 truncate">Pièces d'identité</p></div>
+      </div>
+    </div>
+
+    <button *ngIf="rbac.hasPermission('members.create')" (click)="openCreateModal()" class="w-full py-3.5 mb-3 bg-[#0b7a35] text-white rounded-full text-[15px] font-bold shadow-[0_6px_16px_rgba(0,141,54,0.25)] flex items-center justify-center gap-2 active:scale-[0.99] transition">
+      <i class="fa-solid fa-plus"></i> Ajouter un adhérent
+    </button>
+    <button *ngIf="rbac.hasPermission('members.export') && selectedIds.size > 0" (click)="downloadSelectedBadges()" [disabled]="isDownloading" class="w-full py-3 mb-3 bg-amber-500 text-white rounded-full text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50">
+      <i class="fa-solid fa-id-badge"></i> Badges sélectionnés ({{ selectedIds.size }})
+    </button>
+
+    <div class="relative mb-3">
+      <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+      <input type="search" [(ngModel)]="searchTerm" (ngModelChange)="onFiltersChange()" placeholder="Rechercher un adhérent..." aria-label="Rechercher un adhérent"
+        class="w-full bg-white border border-gray-100 rounded-full pl-11 pr-4 py-3 text-[14px] text-gray-700 shadow-[0_2px_10px_rgba(0,0,0,0.03)] focus:outline-none focus:border-[#008d36]">
+    </div>
+
+    <div class="flex gap-2 overflow-x-auto pb-1 mb-4 -mx-1 px-1">
+      <label class="relative shrink-0 rounded-full flex items-center gap-2 pl-3 pr-8 py-2 text-[13px] font-bold" [ngClass]="filterStatut ? 'bg-[#0b7a35] text-white' : 'bg-[#0b7a35] text-white'">
+        <i class="fa-solid fa-table-cells-large text-xs"></i>{{ filterStatut ? statutLabel(filterStatut) : 'Tous' }}
+        <i class="fa-solid fa-chevron-down text-[10px] absolute right-3"></i>
+        <select [(ngModel)]="filterStatut" (ngModelChange)="onFiltersChange()" aria-label="Filtrer par statut" class="absolute inset-0 opacity-0 w-full">
+          <option value="">Tous</option><option *ngFor="let st of statutOptions" [value]="st">{{ statutLabel(st) }}</option>
+        </select>
+      </label>
+      <label class="relative shrink-0 rounded-full flex items-center gap-2 pl-3 pr-8 py-2 text-[13px] font-bold border" [ngClass]="filterDate ? 'bg-[#e6f3eb] border-[#008d36] text-[#0b7a35]' : 'bg-gray-50 border-gray-200 text-gray-700'">
+        <i class="fa-regular fa-calendar text-xs text-[#008d36]"></i>{{ dateLabel(filterDate) }}
+        <i class="fa-solid fa-chevron-down text-[10px] absolute right-3"></i>
+        <select [(ngModel)]="filterDate" (ngModelChange)="onFiltersChange()" aria-label="Filtrer par date" class="absolute inset-0 opacity-0 w-full">
+          <option value="">Toutes les dates</option><option value="month">Ce mois</option><option value="lastMonth">Mois dernier</option><option value="older">Plus ancien</option>
+        </select>
+      </label>
+      <label class="relative shrink-0 rounded-full flex items-center gap-2 pl-3 pr-8 py-2 text-[13px] font-bold border max-w-[200px]" [ngClass]="filterQuartier ? 'bg-[#e6f3eb] border-[#008d36] text-[#0b7a35]' : 'bg-gray-50 border-gray-200 text-gray-700'">
+        <i class="fa-solid fa-location-dot text-xs text-[#008d36]"></i><span class="truncate">{{ filterQuartier || 'Quartier' }}</span>
+        <i class="fa-solid fa-chevron-down text-[10px] absolute right-3"></i>
+        <select [(ngModel)]="filterQuartier" (ngModelChange)="onFiltersChange()" aria-label="Filtrer par quartier" class="absolute inset-0 opacity-0 w-full">
+          <option value="">Tous les quartiers</option><option *ngFor="let q of quartiersList" [value]="q">{{ q }}</option>
+        </select>
+      </label>
+      <button *ngIf="hasActiveFilters" (click)="resetFilters()" class="shrink-0 rounded-full flex items-center gap-2 px-3 py-2 text-[13px] font-bold bg-[#e6f3eb] text-[#0b7a35] border border-[#d1e8d9]">
+        <i class="fa-solid fa-filter-circle-xmark text-xs"></i> Effacer
+      </button>
+    </div>
+  </div>
+
+  <!-- Page Header (tablette et ordinateur) -->
+  <div class="hidden md:flex items-center justify-between gap-4 mb-8">
+    <div class="min-w-0">
+      <h2 class="text-[24px] sm:text-[28px] font-black text-gray-900 tracking-tight">Adhérents</h2>
       <p class="text-[15px] text-gray-500 mt-1"><span class="font-bold text-[#008d36]">{{ total }}</span> membres inscrits au mouvement.</p>
     </div>
-    <div class="flex items-center gap-3 flex-wrap justify-end">
+    <div class="flex items-center gap-2 sm:gap-3 flex-wrap sm:justify-end">
       <button (click)="refreshData(true)" [disabled]="isLoading" title="Actualiser la liste"
         class="w-11 h-11 bg-white border border-gray-200 text-gray-600 rounded-xl hover:text-[#008d36] hover:border-[#008d36] transition-all flex items-center justify-center shadow-[0_2px_10px_rgba(0,0,0,0.02)] shrink-0 disabled:opacity-50">
         <i class="fa-solid fa-arrows-rotate text-sm" [class.fa-spin]="isLoading"></i>
@@ -41,99 +116,91 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
   </div>
 
   <!-- Stats Grid -->
-  <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
+  <div class="hidden md:grid md:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
     <!-- Stat 1 -->
-    <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex gap-4">
-      <div class="w-12 h-12 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex flex-col sm:flex-row gap-3 sm:gap-4 min-w-0">
+      <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
         <i class="fa-solid fa-users text-[#008d36] text-xl"></i>
       </div>
-      <div>
+      <div class="min-w-0">
         <p class="text-[12px] text-gray-500 font-medium">Total adhérents</p>
         <h3 class="text-xl font-black text-gray-900 leading-tight mt-0.5">{{ total }}</h3>
-        <p class="text-[11px] font-bold text-[#008d36] mt-1 flex items-center gap-1">+ 18 <span class="font-medium text-gray-400">ce mois</span> <i class="fa-solid fa-arrow-trend-up"></i></p>
+        <p class="text-[11px] font-bold text-[#008d36] mt-1 flex flex-wrap items-center gap-1">+ {{ stats.thisMonth }} <span class="font-medium text-gray-400">ce mois</span></p>
       </div>
     </div>
     <!-- Stat 2 -->
-    <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex gap-4">
-      <div class="w-12 h-12 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex flex-col sm:flex-row gap-3 sm:gap-4 min-w-0">
+      <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
         <i class="fa-regular fa-circle-check text-[#008d36] text-xl"></i>
       </div>
-      <div>
+      <div class="min-w-0">
         <p class="text-[12px] text-gray-500 font-medium">Nouveaux ce mois</p>
-        <h3 class="text-xl font-black text-gray-900 leading-tight mt-0.5">18</h3>
-        <p class="text-[11px] font-bold text-[#008d36] mt-1 flex items-center gap-1">+ 18 <span class="font-medium text-gray-400">ce mois</span> <i class="fa-solid fa-arrow-trend-up"></i></p>
+        <h3 class="text-xl font-black text-gray-900 leading-tight mt-0.5">{{ stats.thisMonth }}</h3>
+        <p class="text-[11px] font-bold text-gray-500 mt-1 flex flex-wrap items-center gap-1">{{ stats.lastMonth }} <span class="font-medium text-gray-400">le mois dernier</span></p>
       </div>
     </div>
     <!-- Stat 3 -->
-    <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex gap-4">
-      <div class="w-12 h-12 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex flex-col sm:flex-row gap-3 sm:gap-4 min-w-0">
+      <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
         <i class="fa-solid fa-location-dot text-[#008d36] text-xl"></i>
       </div>
-      <div>
+      <div class="min-w-0">
         <p class="text-[12px] text-gray-500 font-medium">Quartiers</p>
-        <h3 class="text-xl font-black text-gray-900 leading-tight mt-0.5">6</h3>
-        <p class="text-[11px] font-bold text-[#008d36] mt-1 hover:underline cursor-pointer">Voir la répartition ></p>
+        <h3 class="text-xl font-black text-gray-900 leading-tight mt-0.5">{{ stats.quartiers }}</h3>
+        <p *ngIf="stats.topQuartier" class="text-[11px] font-bold text-[#008d36] mt-1 truncate" [title]="stats.topQuartier">Top : {{ stats.topQuartier }}</p>
       </div>
     </div>
     <!-- Stat 4 -->
-    <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex gap-4">
-      <div class="w-12 h-12 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex flex-col sm:flex-row gap-3 sm:gap-4 min-w-0">
+      <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
         <i class="fa-regular fa-calendar-check text-[#008d36] text-xl"></i>
       </div>
-      <div>
-        <p class="text-[12px] text-gray-500 font-medium">Adhésions ce mois</p>
-        <h3 class="text-xl font-black text-gray-900 leading-tight mt-0.5">24</h3>
-        <p class="text-[11px] font-bold text-[#008d36] mt-1 flex items-center gap-1">+ 5 <span class="font-medium text-gray-400">ce mois</span> <i class="fa-solid fa-arrow-trend-up"></i></p>
+      <div class="min-w-0">
+        <p class="text-[12px] text-gray-500 font-medium">Membres actifs</p>
+        <h3 class="text-xl font-black text-gray-900 leading-tight mt-0.5">{{ stats.actifs }}</h3>
+        <p class="text-[11px] font-bold text-[#008d36] mt-1 flex flex-wrap items-center gap-1">{{ stats.actifsPct }}% <span class="font-medium text-gray-400">du total</span></p>
       </div>
     </div>
     <!-- Stat 5 -->
-    <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex gap-4">
-      <div class="w-12 h-12 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex flex-col sm:flex-row gap-3 sm:gap-4 min-w-0 col-span-2 md:col-span-1">
+      <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#e6f3eb] flex items-center justify-center shrink-0">
         <i class="fa-regular fa-id-badge text-[#008d36] text-xl"></i>
       </div>
-      <div>
-        <p class="text-[12px] text-gray-500 font-medium">Pièces validées</p>
-        <h3 class="text-xl font-black text-gray-900 leading-tight mt-0.5">1 102</h3>
-        <p class="text-[11px] font-bold text-[#008d36] mt-1 flex items-center gap-1">88% <span class="font-medium text-gray-400">validées</span> <i class="fa-solid fa-arrow-trend-up"></i></p>
+      <div class="min-w-0">
+        <p class="text-[12px] text-gray-500 font-medium">Pièces d'identité fournies</p>
+        <h3 class="text-xl font-black text-gray-900 leading-tight mt-0.5">{{ stats.pieces }}</h3>
+        <p class="text-[11px] font-bold text-[#008d36] mt-1 flex flex-wrap items-center gap-1">{{ stats.piecesPct }}% <span class="font-medium text-gray-400">des adhérents (recto + verso)</span></p>
       </div>
     </div>
   </div>
 
-  <!-- Filters Row -->
-  <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <!-- Filters Row (tablette et ordinateur) -->
+  <div class="hidden md:flex flex-wrap items-center justify-between gap-4 mb-6">
     <div class="relative flex-1 min-w-[300px]">
       <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-      <input type="text" placeholder="Rechercher un adhérent, contact, quartier..." class="w-full bg-white border border-gray-200 text-[13px] font-medium text-gray-700 rounded-xl pl-10 pr-4 py-3.5 focus:outline-none focus:border-[#008d36] focus:ring-1 focus:ring-[#008d36] shadow-[0_2px_10px_rgba(0,0,0,0.02)] transition-all">
+      <input type="search" [(ngModel)]="searchTerm" (ngModelChange)="onFiltersChange()" placeholder="Rechercher un adhérent, contact, quartier..." aria-label="Rechercher un adhérent" class="w-full bg-white border border-gray-200 text-[13px] font-medium text-gray-700 rounded-xl pl-10 pr-4 py-3.5 focus:outline-none focus:border-[#008d36] focus:ring-1 focus:ring-[#008d36] shadow-[0_2px_10px_rgba(0,0,0,0.02)] transition-all">
     </div>
-    
-    <div class="flex items-center gap-3">
-      <!-- Select Quartier -->
-      <div class="bg-white border border-gray-200 rounded-xl px-4 py-2 flex flex-col justify-center min-w-[140px] h-[52px] shadow-[0_2px_10px_rgba(0,0,0,0.02)] cursor-pointer hover:border-gray-300 transition-colors">
+    <div class="flex flex-wrap items-center gap-3">
+      <label class="bg-white border border-gray-200 rounded-xl px-4 py-2 flex flex-col justify-center min-w-[150px] h-[52px] shadow-[0_2px_10px_rgba(0,0,0,0.02)] hover:border-gray-300 transition-colors">
         <span class="text-[10px] font-bold text-gray-500 leading-tight">Quartier</span>
-        <div class="flex items-center justify-between mt-0.5">
-          <span class="text-[13px] font-semibold text-gray-800">Tous</span>
-          <i class="fa-solid fa-chevron-down text-[10px] text-gray-400"></i>
-        </div>
-      </div>
-      <!-- Select Statut -->
-      <div class="bg-white border border-gray-200 rounded-xl px-4 py-2 flex flex-col justify-center min-w-[140px] h-[52px] shadow-[0_2px_10px_rgba(0,0,0,0.02)] cursor-pointer hover:border-gray-300 transition-colors">
+        <select [(ngModel)]="filterQuartier" (ngModelChange)="onFiltersChange()" class="text-[13px] font-semibold text-gray-800 bg-transparent focus:outline-none cursor-pointer max-w-[180px]">
+          <option value="">Tous</option><option *ngFor="let q of quartiersList" [value]="q">{{ q }}</option>
+        </select>
+      </label>
+      <label class="bg-white border border-gray-200 rounded-xl px-4 py-2 flex flex-col justify-center min-w-[140px] h-[52px] shadow-[0_2px_10px_rgba(0,0,0,0.02)] hover:border-gray-300 transition-colors">
         <span class="text-[10px] font-bold text-gray-500 leading-tight">Statut</span>
-        <div class="flex items-center justify-between mt-0.5">
-          <span class="text-[13px] font-semibold text-gray-800">Tous</span>
-          <i class="fa-solid fa-chevron-down text-[10px] text-gray-400"></i>
-        </div>
-      </div>
-      <!-- Select Date -->
-      <div class="bg-white border border-gray-200 rounded-xl px-4 py-2 flex flex-col justify-center min-w-[160px] h-[52px] shadow-[0_2px_10px_rgba(0,0,0,0.02)] cursor-pointer hover:border-gray-300 transition-colors">
+        <select [(ngModel)]="filterStatut" (ngModelChange)="onFiltersChange()" class="text-[13px] font-semibold text-gray-800 bg-transparent focus:outline-none cursor-pointer">
+          <option value="">Tous</option><option *ngFor="let st of statutOptions" [value]="st">{{ statutLabel(st) }}</option>
+        </select>
+      </label>
+      <label class="bg-white border border-gray-200 rounded-xl px-4 py-2 flex flex-col justify-center min-w-[160px] h-[52px] shadow-[0_2px_10px_rgba(0,0,0,0.02)] hover:border-gray-300 transition-colors">
         <span class="text-[10px] font-bold text-gray-500 leading-tight">Date d'adhésion</span>
-        <div class="flex items-center justify-between mt-0.5">
-          <span class="text-[13px] font-semibold text-gray-800">Toutes les dates</span>
-          <i class="fa-solid fa-chevron-down text-[10px] text-gray-400"></i>
-        </div>
-      </div>
-      <!-- Filtres Button -->
-      <button class="bg-[#e6f3eb] text-[#008d36] border border-[#d1e8d9] rounded-xl px-5 h-[52px] text-sm font-bold flex items-center gap-2 hover:bg-[#d1e8d9] transition-colors shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
-        <i class="fa-solid fa-filter"></i> Filtres
+        <select [(ngModel)]="filterDate" (ngModelChange)="onFiltersChange()" class="text-[13px] font-semibold text-gray-800 bg-transparent focus:outline-none cursor-pointer">
+          <option value="">Toutes les dates</option><option value="month">Ce mois</option><option value="lastMonth">Mois dernier</option><option value="older">Plus ancien</option>
+        </select>
+      </label>
+      <button (click)="resetFilters()" [disabled]="!hasActiveFilters" class="bg-[#e6f3eb] text-[#008d36] border border-[#d1e8d9] rounded-xl px-5 h-[52px] text-sm font-bold flex items-center gap-2 hover:bg-[#d1e8d9] transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+        <i class="fa-solid fa-filter-circle-xmark"></i> Effacer les filtres
       </button>
     </div>
   </div>
@@ -146,14 +213,75 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
   </div>
 
   <!-- Select All Bar -->
-  <div *ngIf="!isLoading && adherents.length > 0" class="mb-4 flex items-center gap-3 bg-white p-4 rounded-2xl border border-gray-100">
+  <div *ngIf="!isLoading && adherents.length > 0" class="mb-4 hidden md:flex items-center gap-3 bg-white p-4 rounded-2xl border border-gray-100">
     <input type="checkbox" [checked]="selectedIds.size === adherents.length && adherents.length > 0" (change)="toggleAllSelection()" class="w-4 h-4 cursor-pointer accent-[#008d36]">
     <span class="text-sm font-semibold text-gray-600">Sélectionner tout ({{ adherents.length }})</span>
     <span *ngIf="selectedIds.size > 0" class="ml-2 text-xs font-bold text-red-600 bg-red-50 px-2 py-1 rounded-lg">{{ selectedIds.size }} sélectionné(s)</span>
   </div>
 
-  <!-- Data Table -->
-  <div *ngIf="!isLoading" class="bg-white border border-gray-100 rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.02)] overflow-hidden">
+  <!-- Liste en cartes : téléphone (maquette mobile) -->
+  <div *ngIf="!isLoading" class="md:hidden space-y-3">
+    <button *ngFor="let a of pagedAdherents" type="button" (click)="openMobileSheet(a)"
+      class="w-full text-left bg-white border rounded-2xl p-4 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex items-center gap-3 active:bg-gray-50 transition"
+      [ngClass]="isSelected(a.id) ? 'border-[#008d36] ring-1 ring-[#008d36]' : 'border-gray-100'">
+      <div class="w-14 h-14 rounded-full bg-gradient-to-br from-[#0b7a35] to-[#008d36] text-white text-2xl font-black flex items-center justify-center shrink-0 relative">
+        {{ a.prenom?.charAt(0) }}
+        <span *ngIf="isSelected(a.id)" class="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-white text-[#008d36] flex items-center justify-center"><i class="fa-solid fa-circle-check text-sm"></i></span>
+      </div>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-start justify-between gap-2">
+          <p class="font-bold text-gray-900 text-[16px] leading-tight break-words">{{ a.prenom }} {{ a.nom }}</p>
+          <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="statutPillClass(a.statut)">{{ statutLabel(a.statut) }}</span>
+        </div>
+        <div class="mt-1.5 space-y-0.5 text-[13px] text-gray-500">
+          <p class="flex items-center gap-2"><i class="fa-solid fa-phone text-[11px] w-3.5"></i>{{ a.telephone }}</p>
+          <p class="flex items-center gap-2"><i class="fa-solid fa-location-dot text-[11px] w-3.5"></i><span class="truncate">{{ a.quartier }}</span></p>
+          <p class="flex items-center gap-2"><i class="fa-regular fa-calendar text-[11px] w-3.5"></i>{{ a.createdAt | date: 'dd/MM/yyyy à HH:mm' }}</p>
+        </div>
+      </div>
+      <span class="w-9 h-9 rounded-full bg-gray-50 text-gray-500 flex items-center justify-center shrink-0" aria-hidden="true"><i class="fa-solid fa-chevron-right text-xs"></i></span>
+    </button>
+    <div *ngIf="filteredAdherents.length === 0" class="bg-white border border-gray-100 rounded-2xl p-8 text-center text-sm text-gray-400">
+      {{ hasActiveFilters ? 'Aucun adhérent ne correspond à ces filtres' : 'Aucun adhérent' }}
+    </div>
+  </div>
+
+  <!-- Fiche d'actions (téléphone) -->
+  <div *ngIf="mobileSheet" class="md:hidden fixed inset-0 z-50 flex items-end" role="dialog" aria-modal="true" [attr.aria-label]="'Actions pour ' + mobileSheet.prenom + ' ' + mobileSheet.nom">
+    <div class="absolute inset-0 bg-black/40" (click)="closeMobileSheet()"></div>
+    <div class="relative w-full bg-white rounded-t-3xl p-5 pb-8 max-h-[85vh] overflow-y-auto animate-fade-in-up">
+      <div class="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-4"></div>
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-12 h-12 rounded-full bg-gradient-to-br from-[#0b7a35] to-[#008d36] text-white text-xl font-black flex items-center justify-center shrink-0">{{ mobileSheet.prenom?.charAt(0) }}</div>
+        <div class="min-w-0 flex-1">
+          <p class="font-black text-gray-900 text-lg leading-tight break-words">{{ mobileSheet.prenom }} {{ mobileSheet.nom }}</p>
+          <p *ngIf="mobileSheet.profession" class="text-[12px] text-gray-500 break-words">{{ mobileSheet.profession }}</p>
+        </div>
+        <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" [ngClass]="statutPillClass(mobileSheet.statut)">{{ statutLabel(mobileSheet.statut) }}</span>
+      </div>
+      <div class="bg-gray-50 rounded-2xl p-3 mb-4 space-y-1.5 text-[13px] text-gray-600">
+        <a [href]="'tel:' + mobileSheet.telephone" class="flex items-center gap-2 font-semibold text-[#0b7a35]"><i class="fa-solid fa-phone text-[11px] w-4"></i>{{ mobileSheet.telephone }}</a>
+        <p class="flex items-center gap-2"><i class="fa-solid fa-location-dot text-[11px] w-4"></i>{{ mobileSheet.quartier }}</p>
+        <p class="flex items-center gap-2"><i class="fa-regular fa-calendar text-[11px] w-4"></i>Inscrit le {{ mobileSheet.createdAt | date: 'dd/MM/yyyy à HH:mm' }}</p>
+      </div>
+      <div class="grid grid-cols-1 gap-2">
+        <button *ngIf="mobileSheet.statut !== 'ACTIF' && rbac.hasPermission('members.update')" (click)="sheetAction('Activer')" class="w-full py-3 rounded-xl bg-[#0b7a35] text-white font-bold flex items-center justify-center gap-2"><i class="fa-solid fa-check"></i> Activer la carte</button>
+        <button *ngIf="mobileSheet.statut === 'ACTIF' && rbac.hasPermission('members.update')" (click)="sheetAction('Désactiver')" class="w-full py-3 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 font-bold flex items-center justify-center gap-2"><i class="fa-solid fa-ban"></i> Désactiver la carte</button>
+        <button *ngIf="mobileSheet.carteRectoUrl || mobileSheet.carteVersoUrl" (click)="sheetAction('Pièce')" class="w-full py-3 rounded-xl bg-[#e6f3eb] text-[#0b7a35] font-bold flex items-center justify-center gap-2"><i class="fa-solid fa-id-card"></i> Voir la pièce d'identité</button>
+        <p *ngIf="!mobileSheet.carteRectoUrl && !mobileSheet.carteVersoUrl" class="text-center text-[12px] text-gray-400 py-1">Aucune pièce d'identité fournie</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button *ngIf="rbac.hasPermission('members.update')" (click)="sheetAction('Modifier')" class="py-3 rounded-xl bg-gray-50 text-gray-700 font-bold flex items-center justify-center gap-2"><i class="fa-solid fa-pen text-sm"></i> Modifier</button>
+          <button *ngIf="rbac.hasPermission('members.export')" (click)="sheetAction('Badge')" [disabled]="isDownloading" class="py-3 rounded-xl bg-amber-50 text-amber-700 font-bold flex items-center justify-center gap-2 disabled:opacity-50"><i class="fa-solid fa-id-badge text-sm"></i> Badge</button>
+          <button (click)="sheetAction('Sélectionner')" class="py-3 rounded-xl bg-gray-50 text-gray-700 font-bold flex items-center justify-center gap-2"><i class="fa-regular fa-square-check text-sm"></i> {{ isSelected(mobileSheet.id) ? 'Désélectionner' : 'Sélectionner' }}</button>
+          <button *ngIf="rbac.hasPermission('members.delete')" (click)="sheetAction('Supprimer')" class="py-3 rounded-xl bg-red-50 text-red-600 font-bold flex items-center justify-center gap-2"><i class="fa-solid fa-trash text-sm"></i> Supprimer</button>
+        </div>
+        <button (click)="closeMobileSheet()" class="w-full py-3 rounded-xl text-gray-500 font-semibold mt-1">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Data Table : tablette et ordinateur -->
+  <div *ngIf="!isLoading" class="hidden md:block bg-white border border-gray-100 rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.02)] overflow-hidden">
     <div class="overflow-x-auto">
       <table class="w-full text-left border-collapse">
         <thead>
@@ -169,7 +297,7 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
           </tr>
         </thead>
         <tbody class="text-sm divide-y divide-gray-100/60">
-          <tr *ngFor="let a of adherents" class="hover:bg-gray-50/70 transition-colors group" [class.bg-red-50]="isSelected(a.id)">
+          <tr *ngFor="let a of pagedAdherents" class="hover:bg-gray-50/70 transition-colors group" [class.bg-red-50]="isSelected(a.id)">
             <td class="p-4 pl-4">
               <input type="checkbox" [checked]="isSelected(a.id)" (change)="toggleSelection(a.id)" class="w-4 h-4 cursor-pointer accent-[#008d36]">
             </td>
@@ -241,32 +369,36 @@ import { AlertPopupComponent, AlertType } from '../../../../shared/components/al
               </div>
             </td>
           </tr>
+          <tr *ngIf="filteredAdherents.length === 0"><td colspan="8" class="p-10 text-center text-sm text-gray-400">{{ hasActiveFilters ? 'Aucun adhérent ne correspond à ces filtres' : 'Aucun adhérent' }}</td></tr>
         </tbody>
       </table>
     </div>
   </div>
 
-  <!-- Pagination -->
-  <div *ngIf="!isLoading && adherents.length > 0" class="mt-6 flex flex-wrap items-center justify-between gap-4">
-    <p class="text-[13px] text-gray-500 font-medium">Affichage de 1 à {{ adherents.length }} sur {{ total }} résultats</p>
-    
-    <div class="flex items-center justify-center flex-1">
-      <div class="flex items-center gap-1">
-        <button class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:bg-white hover:shadow-sm hover:border border-gray-200 transition-all bg-gray-50/50"><i class="fa-solid fa-chevron-left text-[10px]"></i></button>
-        <button class="w-8 h-8 rounded-lg flex items-center justify-center bg-[#022c16] text-white text-xs font-bold shadow-sm">1</button>
-        <button class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-600 font-semibold text-xs hover:bg-white hover:shadow-sm hover:border border-gray-200 transition-all bg-transparent">2</button>
-        <button class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-600 font-semibold text-xs hover:bg-white hover:shadow-sm hover:border border-gray-200 transition-all bg-transparent">3</button>
-        <span class="w-8 h-8 flex items-center justify-center text-gray-400 text-xs">...</span>
-        <button class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-600 font-semibold text-xs hover:bg-white hover:shadow-sm hover:border border-gray-200 transition-all bg-transparent">125</button>
-        <button class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:bg-white hover:shadow-sm hover:border border-gray-200 transition-all bg-gray-50/50"><i class="fa-solid fa-chevron-right text-[10px]"></i></button>
-      </div>
-    </div>
-      
-    <div class="bg-white border border-gray-200 rounded-xl px-4 py-2 flex items-center justify-between gap-4 shadow-[0_2px_10px_rgba(0,0,0,0.02)] cursor-pointer hover:border-gray-300 transition-colors">
-      <span class="text-[13px] font-semibold text-gray-700">10 par page</span>
-      <i class="fa-solid fa-chevron-down text-[10px] text-gray-400"></i>
-    </div>
+  <!-- Pagination (réelle, côté navigateur) -->
+  <div *ngIf="!isLoading && filteredAdherents.length > 0" class="mt-6 flex flex-col md:flex-row md:flex-wrap items-center md:justify-between gap-4">
+    <p class="text-[13px] text-gray-500 font-medium order-2 md:order-1">
+      {{ pageStart + 1 }} à {{ pageEnd }} sur {{ filteredAdherents.length }} {{ hasActiveFilters ? 'résultat(s) filtré(s)' : 'adhérent(s)' }}
+    </p>
+    <nav *ngIf="totalPages > 1" class="flex items-center gap-1.5 order-1 md:order-2" aria-label="Pagination">
+      <button (click)="goToPage(currentPage - 1)" [disabled]="currentPage === 1" aria-label="Page précédente" class="w-10 h-10 md:w-8 md:h-8 rounded-full md:rounded-lg bg-white shadow-sm border border-gray-100 flex items-center justify-center text-gray-500 disabled:opacity-40"><i class="fa-solid fa-chevron-left text-[11px]"></i></button>
+      <ng-container *ngFor="let pg of pageNumbers">
+        <span *ngIf="pg === 0" class="w-6 text-center text-gray-400 text-xs">…</span>
+        <button *ngIf="pg !== 0" (click)="goToPage(pg)" [attr.aria-current]="pg === currentPage ? 'page' : null"
+          class="min-w-10 h-10 md:min-w-8 md:h-8 px-2 rounded-full md:rounded-lg text-sm md:text-xs font-bold transition-colors"
+          [ngClass]="pg === currentPage ? 'bg-[#0b7a35] md:bg-[#022c16] text-white shadow-sm' : 'bg-white text-gray-600 border border-gray-100 shadow-sm'">{{ pg }}</button>
+      </ng-container>
+      <button (click)="goToPage(currentPage + 1)" [disabled]="currentPage === totalPages" aria-label="Page suivante" class="w-10 h-10 md:w-8 md:h-8 rounded-full md:rounded-lg bg-white shadow-sm border border-gray-100 flex items-center justify-center text-gray-500 disabled:opacity-40"><i class="fa-solid fa-chevron-right text-[11px]"></i></button>
+    </nav>
+    <label class="hidden md:flex order-3 bg-white border border-gray-200 rounded-xl px-4 py-2 items-center gap-2 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+      <select [(ngModel)]="pageSize" (ngModelChange)="onFiltersChange()" class="text-[13px] font-semibold text-gray-700 bg-transparent focus:outline-none cursor-pointer" aria-label="Nombre par page">
+        <option [ngValue]="10">10 par page</option><option [ngValue]="25">25 par page</option><option [ngValue]="50">50 par page</option><option [ngValue]="100">100 par page</option>
+      </select>
+    </label>
   </div>
+  <p class="md:hidden text-center text-[12px] text-gray-400 mt-6 mb-2 flex items-center justify-center gap-1.5">
+    <i class="fa-solid fa-heart text-[#008d36] text-[10px]"></i> Jàmm ak Xéewal · Solidarité · Engagement
+  </p>
 
   <!-- Create/Edit Modal -->
   <div *ngIf="showModal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -566,6 +698,40 @@ export class AdminadherentsComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
   adherents: any[] = [];
   total = 0;
+
+  private statsCache: { source: any[]; length: number; value: any } | null = null;
+
+  /** Statistiques réelles calculées à partir de la liste chargée (l'API renvoie tous les adhérents). */
+  get stats() {
+    const list = this.adherents || [];
+    if (this.statsCache && this.statsCache.source === list && this.statsCache.length === list.length) {
+      return this.statsCache.value;
+    }
+    const now = new Date();
+    const startThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const startLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    let thisMonth = 0, lastMonth = 0, actifs = 0, pieces = 0;
+    const parQuartier = new Map<string, number>();
+    for (const a of list) {
+      const d = a?.createdAt ? new Date(a.createdAt) : null;
+      if (d && d >= startThisMonth) thisMonth++;
+      else if (d && d >= startLastMonth) lastMonth++;
+      if (a?.statut === 'ACTIF') actifs++;
+      if (a?.carteRectoUrl && a?.carteVersoUrl) pieces++;
+      const q = (a?.quartier || '').trim();
+      if (q) parQuartier.set(q, (parQuartier.get(q) || 0) + 1);
+    }
+    const pct = (n: number) => (list.length ? Math.round((n / list.length) * 100) : 0);
+    let topQuartier = '';
+    let topCount = 0;
+    parQuartier.forEach((count, q) => { if (count > topCount) { topCount = count; topQuartier = q; } });
+    const value = {
+      thisMonth, lastMonth, actifs, actifsPct: pct(actifs), pieces, piecesPct: pct(pieces),
+      quartiers: parQuartier.size, topQuartier,
+    };
+    this.statsCache = { source: list, length: list.length, value };
+    return value;
+  }
   isLoading = true;
   isDownloading = false;
   badgeAdherent: any = null;
@@ -581,6 +747,110 @@ export class AdminadherentsComponent implements OnInit, OnDestroy {
 
   // === BULK DELETE STATE ===
   selectedIds: Set<string> = new Set();
+
+  // ===== Recherche, filtres et pagination (côté navigateur : l'API renvoie tous les adhérents) =====
+  searchTerm = '';
+  filterStatut = '';
+  filterQuartier = '';
+  filterDate: '' | 'month' | 'lastMonth' | 'older' = '';
+  pageSize = 10;
+  currentPage = 1;
+  mobileSheet: any = null;
+  readonly statutOptions = ['NOUVEAU', 'EN ATTENTE', 'ACTIF', 'SUSPENDU'];
+  private filterCache: { key: string; source: any[]; value: any[] } | null = null;
+
+  get hasActiveFilters(): boolean {
+    return !!(this.searchTerm.trim() || this.filterStatut || this.filterQuartier || this.filterDate);
+  }
+
+  get quartiersList(): string[] {
+    const set = new Set<string>();
+    for (const a of this.adherents || []) { const q = (a?.quartier || '').trim(); if (q) set.add(q); }
+    return Array.from(set).sort((x, y) => x.localeCompare(y, 'fr'));
+  }
+
+  get filteredAdherents(): any[] {
+    const list = this.adherents || [];
+    const key = [this.searchTerm, this.filterStatut, this.filterQuartier, this.filterDate, list.length].join('|');
+    if (this.filterCache && this.filterCache.source === list && this.filterCache.key === key) return this.filterCache.value;
+    const norm = (v: any) => String(v ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const term = norm(this.searchTerm.trim());
+    const now = new Date();
+    const startThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const startLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const value = list.filter((a: any) => {
+      if (this.filterStatut && a?.statut !== this.filterStatut) return false;
+      if (this.filterQuartier && (a?.quartier || '').trim() !== this.filterQuartier) return false;
+      if (this.filterDate) {
+        const d = a?.createdAt ? new Date(a.createdAt) : null;
+        if (!d) return false;
+        if (this.filterDate === 'month' && d < startThisMonth) return false;
+        if (this.filterDate === 'lastMonth' && (d < startLastMonth || d >= startThisMonth)) return false;
+        if (this.filterDate === 'older' && d >= startLastMonth) return false;
+      }
+      if (term) {
+        const hay = norm([a?.prenom, a?.nom, a?.telephone, a?.quartier, a?.profession].join(' '));
+        if (!term.split(/\s+/).every((w) => hay.includes(w))) return false;
+      }
+      return true;
+    });
+    this.filterCache = { key, source: list, value };
+    return value;
+  }
+
+  get totalPages(): number { return Math.max(1, Math.ceil(this.filteredAdherents.length / this.pageSize)); }
+  get pageStart(): number { return (Math.min(this.currentPage, this.totalPages) - 1) * this.pageSize; }
+  get pageEnd(): number { return Math.min(this.pageStart + this.pageSize, this.filteredAdherents.length); }
+  get pagedAdherents(): any[] { return this.filteredAdherents.slice(this.pageStart, this.pageEnd); }
+
+  /** Numéros de page à afficher (0 = « … »). */
+  get pageNumbers(): number[] {
+    const total = this.totalPages, cur = Math.min(this.currentPage, total);
+    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+    const pages = new Set<number>([1, 2, total, cur - 1, cur, cur + 1]);
+    const sorted = Array.from(pages).filter((p) => p >= 1 && p <= total).sort((x, y) => x - y);
+    const out: number[] = [];
+    sorted.forEach((p, i) => { if (i > 0 && p - sorted[i - 1] > 1) out.push(0); out.push(p); });
+    return out;
+  }
+
+  onFiltersChange() { this.currentPage = 1; this.cdr.markForCheck(); }
+  resetFilters() { this.searchTerm = ''; this.filterStatut = ''; this.filterQuartier = ''; this.filterDate = ''; this.onFiltersChange(); }
+  goToPage(page: number) {
+    this.currentPage = Math.min(Math.max(1, page), this.totalPages);
+    this.cdr.markForCheck();
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  statutLabel(statut: string): string {
+    const map: Record<string, string> = { NOUVEAU: 'Nouveau', 'EN ATTENTE': 'En attente', ACTIF: 'Actif', SUSPENDU: 'Suspendu', DESACTIVE: 'Désactivé', INACTIF: 'Inactif' };
+    return map[statut] || statut || '—';
+  }
+  statutPillClass(statut: string): string {
+    const map: Record<string, string> = {
+      ACTIF: 'bg-[#e6f3eb] text-[#0b7a35]', NOUVEAU: 'bg-[#e6f3eb] text-[#0b7a35]',
+      'EN ATTENTE': 'bg-blue-50 text-blue-700', SUSPENDU: 'bg-orange-100 text-orange-600',
+      DESACTIVE: 'bg-red-50 text-red-600', INACTIF: 'bg-red-50 text-red-600',
+    };
+    return map[statut] || 'bg-gray-100 text-gray-600';
+  }
+  dateLabel(v: string): string {
+    return ({ month: 'Ce mois', lastMonth: 'Mois dernier', older: 'Plus ancien' } as Record<string, string>)[v] || 'Date';
+  }
+
+  openMobileSheet(a: any) { this.mobileSheet = a; this.cdr.markForCheck(); }
+  closeMobileSheet() { this.mobileSheet = null; this.cdr.markForCheck(); }
+  sheetAction(type: 'Activer' | 'Désactiver' | 'Pièce' | 'Modifier' | 'Badge' | 'Sélectionner' | 'Supprimer') {
+    const a = this.mobileSheet;
+    if (!a) return;
+    if (type === 'Sélectionner') { this.toggleSelection(a.id); this.cdr.markForCheck(); return; }
+    this.mobileSheet = null;
+    if (type === 'Activer' || type === 'Désactiver' || type === 'Supprimer') this.action(type, a.id);
+    else if (type === 'Pièce') this.viewIdCard(a);
+    else if (type === 'Modifier') this.openEditModal(a);
+    else if (type === 'Badge') this.downloadBadge(a);
+    this.cdr.markForCheck();
+  }
   loadingBulk = false;
 
   toggleSelection(id: string) {
